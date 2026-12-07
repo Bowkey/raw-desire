@@ -13,7 +13,11 @@ import { BookingModal } from "./BookingModal";
 import { ModelPortraitArt } from "./ModelPortraitArt";
 import { Navbar } from "./Navbar";
 
-export function LandingPage() {
+interface LandingPageProps {
+  currentYear: number;
+}
+
+export function LandingPage({ currentYear }: LandingPageProps) {
   const [ageVerified, setAgeVerified] = useState(false);
   const [selectedCategory, setSelectedCategory] =
     useState<SessionCategory>("All Muses");
@@ -727,7 +731,7 @@ export function LandingPage() {
           </div>
 
           <div className="text-[11px] text-muted-rose/70">
-            © {new Date().getFullYear()} RD Studio Holdings Ltd. All muses are
+            © {currentYear} RD Studio Holdings Ltd. All muses are
             verified 18+.
           </div>
         </div>
