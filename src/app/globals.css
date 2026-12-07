@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: var(--font-cormorant), Georgia, serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
+
+  --color-obsidian: #070305;
+  --color-velvet: #14060b;
+  --color-oxblood: #240914;
+  --color-crimson: #b91c3c;
+  --color-scarlet: #e11d48;
+  --color-champagne: #e6c280;
+  --color-blush: #f7e6e9;
+  --color-muted-rose: #b7959e;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #070305;
+    color: #f7e6e9;
+  }
+
+  body {
+    background-color: #070305;
+    color: #f7e6e9;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: rgba(225, 29, 72, 0.35);
+    color: #fff5f7;
+  }
+}
+
+.velvet-glow {
+  background:
+    radial-gradient(60% 50% at 15% 15%, rgba(185, 28, 60, 0.22), transparent 70%),
+    radial-gradient(50% 45% at 85% 20%, rgba(159, 18, 57, 0.18), transparent 70%),
+    radial-gradient(45% 40% at 50% 80%, rgba(230, 194, 128, 0.08), transparent 75%);
+}
+
+.silk-border {
+  border-color: rgba(230, 194, 128, 0.16);
+}
+
+.glass-boudoir {
+  background: linear-gradient(145deg, rgba(28, 10, 17, 0.85), rgba(11, 4, 7, 0.92));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+@keyframes pulseSlow {
+  0%, 100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.animate-pulse-slow {
+  animation: pulseSlow 6s ease-in-out infinite;
+}
+
