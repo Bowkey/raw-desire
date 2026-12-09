@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Raw Desire
 
-## Getting Started
+Raw Desire is a Next.js application backed by Firebase Authentication and
+Cloud Firestore. Profile photos and videos are uploaded to Cloudinary; Firebase
+stores profile metadata and media URLs.
 
-First, run the development server:
+## Local setup
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Create a Firebase project, enable **Email/Password** in Authentication, and
+   create a Cloud Firestore database.
+2. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_FIREBASE_API_KEY`
+   and `NEXT_PUBLIC_FIREBASE_PROJECT_ID` from the Firebase web app settings.
+3. Configure Cloudinary's cloud name, API key, and API secret. Keep the API
+   secret server-only; the app requests a short-lived upload signature from its
+   admin-only API route.
+4. Deploy the Firestore security rules:
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+   ```sh
+   firebase deploy --only firestore:rules
+   ```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+5. Create the first account through `/auth`. In the Firebase console, find its
+   UID under Authentication and change `users/{uid}.role` to `admin`. Keep its
+   `status` as `active`. The Firestore rules prevent clients from assigning
+   themselves admin or muse roles.
+6. To allow administrators to permanently delete client accounts, configure
+   `FIREBASE_SERVICE_ACCOUNT_JSON` as a server-side environment secret with a
+   service account authorized to manage Firebase Authentication and Firestore.
+   Never prefix this value with `NEXT_PUBLIC_` or commit it.
+7. Start the app:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+   ```sh
+   npm install
+   npm run dev
+   ```
 
-## Learn More
+## Roles and data
 
-To learn more about Next.js, take a look at the following resources:
+- **Admin**: Creates and publishes muse profiles, sets ratings and platform
+  settings, publishes announcements, and manages client accounts.
+- **Muse**: A reserved account role; muse profiles are created and controlled
+  by administrators, not through public registration.
+- **Client**: Registers with email/password and must be at least 21. Clients can
+  search published muses by name or caste, filter by gender, save favourites,
+  request bookings, and request account deletion.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Only published muses are visible to the public. The public roster is limited to
+six profiles; the “Load more” action directs visitors to registration. New muse
+profiles are unpublished by default. A muse's optional gallery is limited to
+six images/videos; the full name is the only required muse field.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Firestore rules are in `firestore.rules`. Admin role bootstrap is intentionally
+manual so there is no public path to privilege escalation. Firebase
+Authentication manages credentials; Firestore stores account and application
+data, and Cloudinary stores media assets.

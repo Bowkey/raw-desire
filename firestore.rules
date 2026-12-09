@@ -1,0 +1,126 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(userPath(request.auth.uid))
+        && get(userPath(request.auth.uid)).data.role == 'admin'
+        && get(userPath(request.auth.uid)).data.status == 'active';
+    }
+
+    function isActiveClient() {
+      return signedIn()
+        && exists(userPath(request.auth.uid))
+        && get(userPath(request.auth.uid)).data.role == 'client'
+        && get(userPath(request.auth.uid)).data.status == 'active';
+    }
+
+    match /users/{uid} {
+      allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow list: if isAdmin();
+      allow create: if isAdmin() || (
+        signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasAll([
+          'email',
+          'username',
+          'dob',
+          'nationality',
+          'gender',
+          'sexualOrientation',
+          'role',
+          'status',
+          'favorites',
+          'deletionRequested'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'email',
+          'username',
+          'dob',
+          'nationality',
+          'gender',
+          'sexualOrientation',
+          'role',
+          'status',
+          'favorites',
+          'deletionRequested',
+          'createdAt'
+        ])
+        && request.resource.data.role == 'client'
+        && request.resource.data.status == 'active'
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.deletionRequested == false
+      );
+      allow update: if isAdmin() || (
+        signedIn()
+        && request.auth.uid == uid
+        && resource.data.role == 'client'
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'username',
+          'nationality',
+          'gender',
+          'sexualOrientation',
+          'favorites',
+          'deletionRequested'
+        ])
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /muses/{museId} {
+      allow get, list: if isAdmin() || resource.data.published == true;
+      allow create, update: if isAdmin()
+        && (!('media' in request.resource.data) || request.resource.data.media.size() <= 6);
+      allow delete: if isAdmin();
+    }
+
+    match /announcements/{announcementId} {
+      allow get, list: if isAdmin() || resource.data.active == true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /bookings/{bookingId} {
+      allow get, list: if isAdmin() || (isActiveClient() && resource.data.clientUid == request.auth.uid);
+      allow create: if isActiveClient()
+        && request.resource.data.keys().hasOnly([
+          'clientUid',
+          'museId',
+          'museName',
+          'slot',
+          'format',
+          'durationMinutes',
+          'moodNotes',
+          'alias',
+          'estimatedTotal',
+          'status',
+          'createdAt'
+        ])
+        && request.resource.data.clientUid == request.auth.uid
+        && request.resource.data.museId is string
+        && exists(/databases/$(database)/documents/muses/$(request.resource.data.museId))
+        && get(/databases/$(database)/documents/muses/$(request.resource.data.museId)).data.published == true
+        && request.resource.data.status == 'requested';
+      allow update, delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

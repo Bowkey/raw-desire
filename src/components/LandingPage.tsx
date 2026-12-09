@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   CATEGORIES,
   FAQS,
@@ -12,12 +13,21 @@ import { AgeGateModal } from "./AgeGateModal";
 import { BookingModal } from "./BookingModal";
 import { ModelPortraitArt } from "./ModelPortraitArt";
 import { Navbar } from "./Navbar";
+import {
+  getDocument,
+  getSession,
+  isFirebaseConfigured,
+  mapMuseToModel,
+  queryActiveAnnouncements,
+  queryPublishedMuses,
+} from "@/lib/firebase";
 
 interface LandingPageProps {
   currentYear: number;
 }
 
 export function LandingPage({ currentYear }: LandingPageProps) {
+  const router = useRouter();
   const [ageVerified, setAgeVerified] = useState(false);
   const [selectedCategory, setSelectedCategory] =
     useState<SessionCategory>("All Muses");
@@ -27,13 +37,39 @@ export function LandingPage({ currentYear }: LandingPageProps) {
   const [vipAnnual, setVipAnnual] = useState(true);
   const [vipJoined, setVipJoined] = useState<string | null>(null);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [models, setModels] = useState<ModelProfile[]>(() =>
+    isFirebaseConfigured ? [] : MODELS,
+  );
+  const [rosterError, setRosterError] = useState("");
+  const [platformNotice, setPlatformNotice] = useState("");
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
 
-  const liveModels = useMemo(() => MODELS.filter((m) => m.isLive), []);
-  const featuredModel = MODELS[0];
+  useEffect(() => {
+    if (!isFirebaseConfigured) return;
+    let active = true;
+    Promise.all([
+      queryPublishedMuses(null),
+      queryActiveAnnouncements(null),
+      getDocument<{ announcement?: string; maintenanceMode?: boolean }>("settings", "platform", null),
+    ])
+      .then(([publishedMuses, announcements, settings]) => {
+        if (!active) return;
+        setModels(publishedMuses.map(mapMuseToModel));
+        setPlatformNotice(settings?.announcement || announcements[0]?.body || "");
+        setMaintenanceMode(settings?.maintenanceMode ?? false);
+      })
+      .catch((error: unknown) => {
+        if (active) setRosterError(error instanceof Error ? error.message : "Unable to load the muse roster.");
+      });
+    return () => { active = false; };
+  }, []);
+
+  const liveModels = useMemo(() => models.filter((m) => m.isLive), [models]);
+  const featuredModel = models[0] ?? null;
 
   const filteredModels = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return MODELS.filter((model) => {
+    return models.filter((model) => {
       if (liveOnly && !model.isLive) return false;
       if (
         selectedCategory !== "All Muses" &&
@@ -49,7 +85,30 @@ export function LandingPage({ currentYear }: LandingPageProps) {
         model.tags.some((t) => t.toLowerCase().includes(q))
       );
     });
-  }, [selectedCategory, liveOnly, searchQuery]);
+  }, [models, selectedCategory, liveOnly, searchQuery]);
+
+  function requestBooking(model: ModelProfile) {
+    if (maintenanceMode) {
+      setRosterError("Booking requests are temporarily unavailable during maintenance.");
+      return;
+    }
+    void getSession()
+      .then((user) => {
+        if (!user || user.role !== "client" || user.status !== "active") {
+          router.push("/auth");
+          return;
+        }
+        setBookingModel(model);
+      })
+      .catch((error: unknown) => {
+        setRosterError(error instanceof Error ? error.message : "Unable to verify your account.");
+      });
+  }
+
+  function quickBook() {
+    if (featuredModel) requestBooking(featuredModel);
+    else router.push("/auth");
+  }
 
   return (
     <div id="top" className="relative min-h-screen bg-obsidian text-blush">
@@ -66,10 +125,17 @@ export function LandingPage({ currentYear }: LandingPageProps) {
 
       <Navbar
         liveCount={liveModels.length}
-        onQuickBook={() => setBookingModel(featuredModel)}
+        onQuickBook={quickBook}
       />
 
       <main className="relative z-10">
+        {(platformNotice || maintenanceMode) && (
+          <div role="status" className="mx-auto mt-28 max-w-7xl px-4 sm:px-6">
+            <div className="rounded-2xl border border-champagne/30 bg-oxblood/80 px-5 py-3 text-sm text-champagne">
+              {maintenanceMode ? "The platform is currently in maintenance mode." : platformNotice}
+            </div>
+          </div>
+        )}
         {/* HERO SECTION */}
         <section className="relative pt-32 pb-20 sm:pt-40 sm:pb-28 px-4 sm:px-6 overflow-hidden">
           {/* Decorative glowing orbs */}
@@ -80,7 +146,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
             <div className="lg:col-span-7 space-y-7">
               <div className="inline-flex items-center gap-2.5 rounded-full border border-champagne/30 bg-oxblood/60 px-4 py-1.5 text-[11px] uppercase tracking-[0.26em] text-champagne">
                 <span className="h-1.5 w-1.5 rounded-full bg-scarlet" />
-                Private Invitation • 18+ Verified Sanctuary
+                Private Invitation • 21+ Verified Sanctuary
               </div>
 
               <h1 className="font-serif text-5xl sm:text-6xl lg:text-7xl leading-[1.03] tracking-tight text-blush">
@@ -136,13 +202,14 @@ export function LandingPage({ currentYear }: LandingPageProps) {
             </div>
 
             {/* Featured Spotlight Card */}
-            <div className="lg:col-span-5">
+            {featuredModel && <div className="lg:col-span-5">
               <div className="group relative rounded-3xl border silk-border glass-boudoir p-3 shadow-[0_30px_90px_rgba(0,0,0,0.85)]">
                 <div className="relative h-107.5 sm:h-117.5 w-full rounded-2xl overflow-hidden">
                   <ModelPortraitArt
                     theme={featuredModel.theme}
                     monogram={featuredModel.monogram}
                     name={featuredModel.name}
+                    imageUrl={featuredModel.profileImage}
                   />
 
                   <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
@@ -179,7 +246,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
 
                       <button
                         type="button"
-                        onClick={() => setBookingModel(featuredModel)}
+                        onClick={() => requestBooking(featuredModel)}
                         className="rounded-full bg-linear-to-r from-crimson to-scarlet px-5 py-2.5 text-xs font-semibold uppercase tracking-widest text-white shadow-[0_0_24px_rgba(225,29,72,0.45)] hover:shadow-[0_0_32px_rgba(225,29,72,0.75)] transition-all cursor-pointer"
                       >
                         Enter Room
@@ -188,7 +255,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                   </div>
                 </div>
               </div>
-            </div>
+            </div>}
           </div>
         </section>
 
@@ -262,6 +329,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
             </div>
 
             {/* Model Grid */}
+            {rosterError && <p role="alert" className="mb-5 rounded-xl border border-scarlet/40 bg-crimson/20 p-3 text-sm text-blush">{rosterError}</p>}
             {filteredModels.length === 0 ? (
               <div className="rounded-3xl border silk-border glass-boudoir p-12 text-center">
                 <p className="font-serif text-2xl italic text-blush">
@@ -295,6 +363,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                         theme={model.theme}
                         monogram={model.monogram}
                         name={model.name}
+                        imageUrl={model.profileImage}
                       />
 
                       <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
@@ -365,7 +434,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
 
                         <button
                           type="button"
-                          onClick={() => setBookingModel(model)}
+                          onClick={() => requestBooking(model)}
                           className="rounded-full bg-linear-to-r from-crimson to-scarlet px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-white shadow-[0_0_18px_rgba(225,29,72,0.35)] group-hover:shadow-[0_0_26px_rgba(225,29,72,0.65)] transition-all cursor-pointer"
                         >
                           Book Session
@@ -376,6 +445,11 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                 ))}
               </div>
             )}
+            <div className="mt-10 text-center">
+              <a href="/auth" className="inline-flex rounded-full border border-champagne/40 px-7 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-champagne transition-colors hover:bg-champagne/10">
+                Load more muses · Sign up
+              </a>
+            </div>
           </div>
         </section>
 
@@ -447,7 +521,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
 
                   <button
                     type="button"
-                    onClick={() => setBookingModel(featuredModel)}
+                    onClick={quickBook}
                     className="mt-8 inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-champagne hover:text-blush transition-colors cursor-pointer"
                   >
                     {item.cta} <span aria-hidden="true">→</span>
@@ -498,7 +572,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                 },
                 {
                   title: "Biometric Muse Verification",
-                  body: "Every model undergoes strict 18+ government ID and live liveness verification with transparent consent agreements.",
+                  body: "Every model undergoes strict 21+ government ID and live liveness verification with transparent consent agreements.",
                 },
                 {
                   title: "Alias-First Guest Profiles",
@@ -704,7 +778,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
               Raw Desire
             </div>
             <p className="mt-1 text-xs text-muted-rose">
-              18+ Consensual Adult Entertainment & Private Model Concierge.
+              21+ Consensual Adult Entertainment & Private Model Concierge.
             </p>
           </div>
 
@@ -726,13 +800,13 @@ export function LandingPage({ currentYear }: LandingPageProps) {
               onClick={() => setAgeVerified(false)}
               className="hover:text-champagne transition-colors cursor-pointer"
             >
-              18+ Compliance Notice
+              21+ Compliance Notice
             </button>
           </div>
 
           <div className="text-[11px] text-muted-rose/70">
             © {currentYear} RD Studio Holdings Ltd. All muses are
-            verified 18+.
+            verified 21+.
           </div>
         </div>
       </footer>

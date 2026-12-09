@@ -26,7 +26,7 @@ export function Navbar({ liveCount, onQuickBook }: NavbarProps) {
                 Raw Desire
               </span>
               <span className="text-[10px] tracking-[0.26em] text-champagne/75 uppercase mt-1">
-                Private Velvet Lounge • 18+
+                Private Velvet Lounge • 21+
               </span>
             </div>
           </a>

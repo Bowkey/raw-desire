@@ -4,6 +4,7 @@ interface ModelPortraitArtProps {
   theme: MoodTheme;
   monogram: string;
   name: string;
+  imageUrl?: string;
 }
 
 const THEME_STYLES: Record<
@@ -64,6 +65,7 @@ export function ModelPortraitArt({
   theme,
   monogram,
   name,
+  imageUrl,
 }: ModelPortraitArtProps) {
   const palette = THEME_STYLES[theme];
 
@@ -71,7 +73,13 @@ export function ModelPortraitArt({
     <div
       className={`relative h-full w-full overflow-hidden bg-linear-to-br ${palette.bg}`}
       aria-label={`${name} editorial portrait`}
+      style={imageUrl ? {
+        backgroundImage: `linear-gradient(0deg, rgba(7,3,5,.88), rgba(7,3,5,.08)), url("${imageUrl}")`,
+        backgroundPosition: "center",
+        backgroundSize: "cover",
+      } : undefined}
     >
+      {!imageUrl && <>
       {/* Ambient boudoir lighting */}
       <div
         className="absolute -top-10 -right-10 h-56 w-56 rounded-full blur-3xl transition-transform duration-700 group-hover:scale-110"
@@ -142,6 +150,7 @@ export function ModelPortraitArt({
           strokeWidth="1"
         />
       </svg>
+      </>}
 
       {/* Monogram watermark */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">

@@ -1,0 +1,430 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  deleteDocument,
+  getDocument,
+  getSession,
+  listDocuments,
+  MUSE_BOUNDARIES,
+  MUSE_CATEGORIES,
+  MUSE_TAGS,
+  MUSE_THEMES,
+  setDocument,
+  type AppUser,
+  type MuseRecord,
+} from "@/lib/firebase";
+
+interface ManagedUser extends AppUser {
+  id: string;
+  createdAt?: string;
+}
+
+interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  active: boolean;
+}
+
+interface MuseFormState {
+  fullname: string;
+  age: string;
+  gender: string;
+  sexualPreference: string;
+  tagline: string;
+  caste: string;
+  nationality: string;
+  bookingPrice: string;
+  rating: string;
+  hourlyRate: string;
+  theme: string;
+  categories: string[];
+  tags: string[];
+  boundaries: string[];
+}
+
+const emptyMuse: MuseFormState = {
+  fullname: "",
+  age: "",
+  gender: "",
+  sexualPreference: "",
+  tagline: "",
+  caste: "",
+  nationality: "",
+  bookingPrice: "",
+  rating: "",
+  hourlyRate: "",
+  theme: "",
+  categories: [],
+  tags: [],
+  boundaries: [],
+};
+
+export default function AdminPage() {
+  const router = useRouter();
+  const [admin, setAdmin] = useState<AppUser | null>(null);
+  const [muses, setMuses] = useState<MuseRecord[]>([]);
+  const [clients, setClients] = useState<ManagedUser[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [museForm, setMuseForm] = useState(emptyMuse);
+  const [mediaFiles, setMediaFiles] = useState<File[]>([]);
+  const [announcementTitle, setAnnouncementTitle] = useState("");
+  const [announcementBody, setAnnouncementBody] = useState("");
+  const [siteName, setSiteName] = useState("Raw Desire");
+  const [siteAnnouncement, setSiteAnnouncement] = useState("");
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+
+  async function loadData(user: AppUser) {
+    const [allMuses, allUsers, allAnnouncements, settings] = await Promise.all([
+      listDocuments<MuseRecord>("muses", user),
+      listDocuments<ManagedUser>("users", user),
+      listDocuments<Announcement>("announcements", user),
+      getDocument<{ siteName?: string; announcement?: string; maintenanceMode?: boolean }>("settings", "platform", user),
+    ]);
+    setMuses(allMuses);
+    setClients(allUsers
+      .map((item) => ({ ...item, uid: item.id }))
+      .filter((item) => item.role === "client"));
+    setAnnouncements(allAnnouncements);
+    if (settings) {
+      setSiteName(settings.siteName ?? "Raw Desire");
+      setSiteAnnouncement(settings.announcement ?? "");
+      setMaintenanceMode(settings.maintenanceMode ?? false);
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    async function initialize() {
+      try {
+        const session = await getSession();
+        if (!session) {
+          router.replace("/auth");
+          return;
+        }
+        if (session.role !== "admin" || session.status !== "active") {
+          router.replace("/dashboard");
+          return;
+        }
+        await loadData(session);
+        if (active) setAdmin(session);
+      } catch (caught) {
+        if (active) setError(caught instanceof Error ? caught.message : "Unable to load administration data.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void initialize();
+    return () => { active = false; };
+  }, [router]);
+
+  async function refresh() {
+    if (admin) await loadData(admin);
+  }
+
+  async function uploadMedia(files: File[]) {
+    if (files.length === 0) return [];
+    if (!admin) throw new Error("Administrator session is required for media uploads.");
+    const signatureResponse = await fetch("/api/admin/cloudinary-signature", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${admin.idToken}` },
+    });
+    const uploadAuth = await signatureResponse.json() as {
+      cloudName?: string;
+      apiKey?: string;
+      timestamp?: number;
+      folder?: string;
+      signature?: string;
+      error?: string;
+    };
+    if (!signatureResponse.ok || !uploadAuth.cloudName || !uploadAuth.apiKey || !uploadAuth.timestamp || !uploadAuth.folder || !uploadAuth.signature) {
+      throw new Error(uploadAuth.error ?? "Unable to authorize Cloudinary uploads.");
+    }
+    const { cloudName, apiKey, timestamp, folder, signature } = uploadAuth;
+    return Promise.all(files.map(async (file) => {
+      const body = new FormData();
+      body.append("file", file);
+      body.append("api_key", apiKey);
+      body.append("timestamp", String(timestamp));
+      body.append("folder", folder);
+      body.append("signature", signature);
+      const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`, { method: "POST", body });
+      const data = await response.json() as { secure_url?: string; resource_type?: string; error?: { message?: string } };
+      if (!response.ok || !data.secure_url) throw new Error(data.error?.message ?? `Cloudinary upload failed for ${file.name}.`);
+      return { url: data.secure_url, type: data.resource_type === "video" ? "video" as const : "image" as const };
+    }));
+  }
+
+  async function createMuse(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!admin) return;
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      if (mediaFiles.length > 6) throw new Error("Choose no more than six photos and videos.");
+      const media = await uploadMedia(mediaFiles);
+      const rating = museForm.rating ? Number(museForm.rating) : undefined;
+      if (rating !== undefined && (rating < 0 || rating > 5)) throw new Error("Rating must be between 0 and 5.");
+      const muse: Omit<MuseRecord, "id"> = {
+        fullname: museForm.fullname.trim(),
+        ...(museForm.age && { age: Number(museForm.age) }),
+        ...(museForm.gender && { gender: museForm.gender }),
+        ...(museForm.sexualPreference && { sexualPreference: museForm.sexualPreference }),
+        ...(museForm.tagline && { tagline: museForm.tagline }),
+        ...(museForm.caste && { caste: museForm.caste }),
+        ...(museForm.nationality && { nationality: museForm.nationality }),
+        ...(museForm.bookingPrice && { bookingPrice: Number(museForm.bookingPrice) }),
+        ...(museForm.hourlyRate && { hourlyRate: Number(museForm.hourlyRate) }),
+        ...(rating !== undefined && { rating }),
+        ...(museForm.theme && { theme: museForm.theme }),
+        categories: museForm.categories,
+        tags: museForm.tags,
+        boundaries: museForm.boundaries,
+        ...(media.some((item) => item.type === "image") && {
+          profileImage: media.find((item) => item.type === "image")?.url,
+        }),
+        media,
+        published: false,
+        createdAt: new Date().toISOString(),
+      };
+      const id = crypto.randomUUID();
+      await setDocument("muses", id, muse, admin);
+      setMuseForm(emptyMuse);
+      setMediaFiles([]);
+      await refresh();
+      setNotice("Muse profile created as unpublished.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to create muse profile.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateMuse(id: string, changes: Record<string, unknown>) {
+    if (!admin) return;
+    setError("");
+    try {
+      await setDocument("muses", id, changes, admin);
+      await refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to update muse.");
+    }
+  }
+
+  async function addAnnouncement(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!admin) return;
+    setError("");
+    try {
+      const id = crypto.randomUUID();
+      await setDocument("announcements", id, {
+        title: announcementTitle.trim(),
+        body: announcementBody.trim(),
+        active: true,
+        createdAt: new Date().toISOString(),
+      }, admin);
+      setAnnouncementTitle("");
+      setAnnouncementBody("");
+      await refresh();
+      setNotice("Announcement published.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to publish announcement.");
+    }
+  }
+
+  async function updateClient(client: ManagedUser, changes: Record<string, unknown>) {
+    if (!admin) return;
+    setError("");
+    try {
+      if (changes.delete === true) {
+        const response = await fetch("/api/admin/delete-user", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${admin.idToken}`,
+          },
+          body: JSON.stringify({ uid: client.uid }),
+        });
+        const result = await response.json() as { error?: string };
+        if (!response.ok) throw new Error(result.error ?? "Unable to delete client account.");
+      } else {
+        await setDocument("users", client.uid, changes, admin);
+      }
+      await refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to update client.");
+    }
+  }
+
+  async function saveSettings(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!admin) return;
+    setError("");
+    try {
+      await setDocument("settings", "platform", {
+        siteName: siteName.trim(),
+        announcement: siteAnnouncement.trim(),
+        maintenanceMode,
+      }, admin);
+      setNotice("Platform settings saved.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to save platform settings.");
+    }
+  }
+
+  function signOut() {
+    localStorage.removeItem("raw-desire-session");
+    router.replace("/");
+  }
+
+  if (loading) return <LoadingPage />;
+  if (!admin) return <LoadingPage message={error || "Redirecting..."} />;
+
+  return (
+    <main className="min-h-screen bg-obsidian px-4 py-8 text-blush sm:px-6">
+      <div className="mx-auto max-w-7xl">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b silk-border pb-6">
+          <div><Link href="/" className="font-serif text-xl tracking-[0.18em] text-champagne">RAW DESIRE</Link><p className="mt-1 text-xs text-muted-rose">Administration · {admin.email}</p></div>
+          <div className="flex gap-2"><Link href="/" className="rounded-full border silk-border px-4 py-2 text-xs text-muted-rose">View site</Link><button onClick={signOut} className="rounded-full border silk-border px-4 py-2 text-xs text-muted-rose">Sign out</button></div>
+        </header>
+        <div className="mt-8">
+          <p className="text-[11px] uppercase tracking-[0.22em] text-champagne">Control room</p>
+          <h1 className="mt-1 font-serif text-4xl sm:text-5xl">Platform administration</h1>
+          {error && <p role="alert" className="mt-5 rounded-xl border border-scarlet/40 bg-crimson/20 p-3 text-sm">{error}</p>}
+          {notice && <p role="status" className="mt-5 rounded-xl border border-champagne/30 bg-champagne/10 p-3 text-sm text-champagne">{notice}</p>}
+        </div>
+
+        <section className="mt-8 grid gap-8 xl:grid-cols-2">
+          <section className="rounded-3xl border silk-border glass-boudoir p-6">
+            <h2 className="font-serif text-3xl">Create a muse</h2>
+            <p className="mt-1 text-xs text-muted-rose">Only the full name is required. New profiles start unpublished.</p>
+            <form onSubmit={createMuse} className="mt-5 space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <AdminField label="Full name *"><input required value={museForm.fullname} onChange={(e) => setMuseForm({ ...museForm, fullname: e.target.value })} className={inputStyle} /></AdminField>
+                <AdminField label="Age"><input min="21" type="number" value={museForm.age} onChange={(e) => setMuseForm({ ...museForm, age: e.target.value })} className={inputStyle} /></AdminField>
+                <AdminField label="Gender"><select value={museForm.gender} onChange={(e) => setMuseForm({ ...museForm, gender: e.target.value })} className={inputStyle}><option value="">Select</option><option>Male</option><option>Female</option><option>Non-binary</option></select></AdminField>
+                <AdminField label="Sexual preference"><input value={museForm.sexualPreference} onChange={(e) => setMuseForm({ ...museForm, sexualPreference: e.target.value })} className={inputStyle} /></AdminField>
+                <AdminField label="Caste"><input value={museForm.caste} onChange={(e) => setMuseForm({ ...museForm, caste: e.target.value })} className={inputStyle} /></AdminField>
+                <AdminField label="Nationality"><input value={museForm.nationality} onChange={(e) => setMuseForm({ ...museForm, nationality: e.target.value })} className={inputStyle} /></AdminField>
+                <AdminField label="Booking price"><input min="0" type="number" value={museForm.bookingPrice} onChange={(e) => setMuseForm({ ...museForm, bookingPrice: e.target.value })} className={inputStyle} /></AdminField>
+                <AdminField label="Hourly rate"><input min="0" type="number" value={museForm.hourlyRate} onChange={(e) => setMuseForm({ ...museForm, hourlyRate: e.target.value })} className={inputStyle} /></AdminField>
+                <AdminField label="Rating (0–5)"><input min="0" max="5" step="0.01" type="number" value={museForm.rating} onChange={(e) => setMuseForm({ ...museForm, rating: e.target.value })} className={inputStyle} /></AdminField>
+                <AdminField label="Theme"><select value={museForm.theme} onChange={(e) => setMuseForm({ ...museForm, theme: e.target.value })} className={inputStyle}><option value="">Select theme</option>{MUSE_THEMES.map((theme) => <option key={theme}>{theme}</option>)}</select></AdminField>
+              </div>
+              <AdminField label="Tagline"><textarea rows={2} value={museForm.tagline} onChange={(e) => setMuseForm({ ...museForm, tagline: e.target.value })} className={inputStyle} /></AdminField>
+              <OptionPicker label="Categories" options={MUSE_CATEGORIES} values={museForm.categories} onChange={(categories) => setMuseForm({ ...museForm, categories })} />
+              <OptionPicker label="Tags" options={MUSE_TAGS} values={museForm.tags} onChange={(tags) => setMuseForm({ ...museForm, tags })} />
+              <OptionPicker label="Boundaries" options={MUSE_BOUNDARIES} values={museForm.boundaries} onChange={(boundaries) => setMuseForm({ ...museForm, boundaries })} />
+              <AdminField label={`Photos and videos (maximum 6 · ${mediaFiles.length} selected)`}>
+                <input type="file" accept="image/*,video/*" multiple onChange={(event) => {
+                  const selected = Array.from(event.target.files ?? []);
+                  if (selected.length > 6) {
+                    setError("Choose no more than six photos and videos.");
+                    setMediaFiles(selected.slice(0, 6));
+                  } else {
+                    setError("");
+                    setMediaFiles(selected);
+                  }
+                }} className={inputStyle} />
+              </AdminField>
+              <button disabled={busy} className="rounded-full bg-linear-to-r from-crimson to-scarlet px-6 py-3 text-xs font-semibold uppercase tracking-wider text-white disabled:opacity-50">{busy ? "Uploading and saving..." : "Create unpublished muse"}</button>
+            </form>
+          </section>
+
+          <section className="space-y-8">
+            <section className="rounded-3xl border silk-border glass-boudoir p-6">
+              <h2 className="font-serif text-3xl">Muse roster <span className="font-sans text-sm text-muted-rose">({muses.length})</span></h2>
+              <div className="mt-4 max-h-105 space-y-3 overflow-y-auto pr-1">
+                {muses.map((muse) => <article key={muse.id} className="rounded-2xl border silk-border bg-obsidian/50 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div><h3 className="font-serif text-xl">{muse.fullname}</h3><p className="text-xs text-muted-rose">{muse.gender || "Gender not set"} · {muse.published ? "Published" : "Unpublished"} · ★ {muse.rating ?? "—"}</p></div>
+                    <div className="flex flex-wrap gap-2">
+                      <button onClick={() => void updateMuse(muse.id, { published: !muse.published })} className="rounded-full border silk-border px-3 py-1.5 text-xs text-champagne">{muse.published ? "Unpublish" : "Publish"}</button>
+                      <button onClick={() => void deleteDocument("muses", muse.id, admin).then(refresh).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Unable to delete muse."))} className="rounded-full border border-scarlet/40 px-3 py-1.5 text-xs text-blush">Delete</button>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex items-center gap-2"><label className="text-xs text-muted-rose">Rating</label><input aria-label={`Rating for ${muse.fullname}`} min="0" max="5" step="0.01" type="number" defaultValue={muse.rating ?? ""} id={`rating-${muse.id}`} className={inputStyle + " w-24"} /><button onClick={() => {
+                    const input = document.getElementById(`rating-${muse.id}`) as HTMLInputElement | null;
+                    const rating = Number(input?.value);
+                    if (input?.value && rating >= 0 && rating <= 5) void updateMuse(muse.id, { rating });
+                    else setError("Rating must be between 0 and 5.");
+                  }} className="rounded-full border silk-border px-3 py-2 text-xs">Save rating</button></div>
+                </article>)}
+                {!muses.length && <p className="text-sm text-muted-rose">No muse profiles yet.</p>}
+              </div>
+            </section>
+
+            <section className="rounded-3xl border silk-border glass-boudoir p-6">
+              <h2 className="font-serif text-3xl">Announcements</h2>
+              <form onSubmit={addAnnouncement} className="mt-4 space-y-3">
+                <input required value={announcementTitle} onChange={(e) => setAnnouncementTitle(e.target.value)} placeholder="Announcement title" className={inputStyle} />
+                <textarea required rows={2} value={announcementBody} onChange={(e) => setAnnouncementBody(e.target.value)} placeholder="Message for the platform" className={inputStyle} />
+                <button className="rounded-full border border-champagne/40 px-5 py-2 text-xs uppercase tracking-wider text-champagne">Publish announcement</button>
+              </form>
+              <div className="mt-4 space-y-2">{announcements.map((announcement) => <div key={announcement.id} className="flex items-start justify-between gap-3 rounded-xl border silk-border p-3"><div><p className="text-sm text-blush">{announcement.title}</p><p className="text-xs text-muted-rose">{announcement.body}</p></div><button onClick={() => void updateAnnouncement(admin, announcement.id, !announcement.active, refresh, setError)} className="text-xs text-champagne">{announcement.active ? "Hide" : "Show"}</button></div>)}</div>
+            </section>
+          </section>
+        </section>
+
+        <section className="mt-8 grid gap-8 xl:grid-cols-2">
+          <section className="rounded-3xl border silk-border glass-boudoir p-6">
+            <h2 className="font-serif text-3xl">Client accounts <span className="font-sans text-sm text-muted-rose">({clients.length})</span></h2>
+            <div className="mt-4 space-y-3">
+              {clients.map((client) => <article key={client.uid} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border silk-border bg-obsidian/50 p-4">
+                <div><p className="text-sm">{client.username || client.email}</p><p className="text-xs text-muted-rose">{client.email} · {client.status}{client.deletionRequested ? " · deletion requested" : ""}</p></div>
+                <div className="flex gap-2">
+                  <button onClick={() => void updateClient(client, { status: client.status === "suspended" ? "active" : "suspended" })} className="rounded-full border silk-border px-3 py-1.5 text-xs text-champagne">{client.status === "suspended" ? "Reactivate" : "Suspend"}</button>
+                  <button onClick={() => {
+                    if (window.confirm(`Delete the Raw Desire profile for ${client.email}?`)) void updateClient(client, { delete: true });
+                  }} className="rounded-full border border-scarlet/40 px-3 py-1.5 text-xs">Delete</button>
+                </div>
+              </article>)}
+              {!clients.length && <p className="text-sm text-muted-rose">No clients registered yet.</p>}
+            </div>
+          </section>
+
+          <form onSubmit={saveSettings} className="h-fit rounded-3xl border silk-border glass-boudoir p-6">
+            <h2 className="font-serif text-3xl">Platform settings</h2>
+            <div className="mt-4 space-y-4">
+              <AdminField label="Platform name"><input value={siteName} onChange={(e) => setSiteName(e.target.value)} className={inputStyle} /></AdminField>
+              <AdminField label="Landing page announcement"><textarea rows={3} value={siteAnnouncement} onChange={(e) => setSiteAnnouncement(e.target.value)} className={inputStyle} /></AdminField>
+              <label className="flex items-center gap-3 text-sm text-muted-rose"><input type="checkbox" checked={maintenanceMode} onChange={(e) => setMaintenanceMode(e.target.checked)} /> Maintenance mode</label>
+              <button className="rounded-full bg-linear-to-r from-crimson to-scarlet px-6 py-3 text-xs uppercase tracking-wider text-white">Save settings</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+const inputStyle = "mt-1.5 block w-full rounded-xl border silk-border bg-obsidian/75 px-3 py-2.5 text-sm text-blush focus:border-champagne/50 focus:outline-none";
+
+function AdminField({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="block text-xs uppercase tracking-wider text-muted-rose">{label}{children}</label>;
+}
+
+function OptionPicker({ label, options, values, onChange }: { label: string; options: string[]; values: string[]; onChange: (value: string[]) => void }) {
+  return <fieldset><legend className="text-xs uppercase tracking-wider text-muted-rose">{label}</legend><div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">{options.map((option) => <label key={option} className="flex items-center gap-1.5 text-xs text-blush"><input type="checkbox" checked={values.includes(option)} onChange={(event) => onChange(event.target.checked ? [...values, option] : values.filter((item) => item !== option))} />{option}</label>)}</div></fieldset>;
+}
+
+async function updateAnnouncement(user: AppUser, id: string, active: boolean, refresh: () => Promise<void>, setError: (message: string) => void) {
+  try {
+    await setDocument("announcements", id, { active }, user);
+    await refresh();
+  } catch (caught) {
+    setError(caught instanceof Error ? caught.message : "Unable to update announcement.");
+  }
+}
+
+function LoadingPage({ message = "Loading administration..." }: { message?: string }) {
+  return <main className="grid min-h-screen place-items-center bg-obsidian p-6 text-sm text-muted-rose">{message}</main>;
+}

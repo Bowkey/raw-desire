@@ -35,6 +35,9 @@ export interface ModelProfile {
   boundaries: string;
   theme: MoodTheme;
   slots: string[];
+  profileImage?: string;
+  caste?: string;
+  gender?: string;
 }
 
 export const CATEGORIES: SessionCategory[] = [
@@ -65,7 +68,7 @@ export const MODELS: ModelProfile[] = [
     languages: ["English", "French"],
     bio: "Former editorial muse specializing in unhurried, deeply personal 1-on-1 sessions. Expect warm eye contact, velvet aesthetics, and bespoke wardrobe curation.",
     signatureMood: "Red silk, dim amber lighting & slow jazz",
-    boundaries: "18+ verified guests only. Respectful, consensual pacing at all times.",
+    boundaries: "21+ verified guests only. Respectful, consensual pacing at all times.",
     theme: "crimson-silk",
     slots: ["Now (Instant Room)", "22:30", "23:45", "01:00"],
   },

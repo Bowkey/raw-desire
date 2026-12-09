@@ -20,7 +20,7 @@ export function AgeGateModal({ open, onConfirm }: AgeGateModalProps) {
 
         <div className="relative">
           <span className="inline-flex items-center gap-2 rounded-full border border-champagne/30 bg-oxblood/60 px-3.5 py-1 text-[11px] uppercase tracking-[0.24em] text-champagne">
-            18+ Adults Only Sanctuary
+            21+ Adults Only Sanctuary
           </span>
 
           <h2
@@ -33,7 +33,7 @@ export function AgeGateModal({ open, onConfirm }: AgeGateModalProps) {
           <p className="mt-4 text-sm leading-relaxed text-muted-rose">
             This private lounge connects consenting adults with verified models
             for encrypted 1-on-1 sessions. By entering, you confirm you are at
-            least 18 years old (or the age of majority in your jurisdiction) and
+            least 21 years old and
             consent to viewing adult-oriented themes.
           </p>
 
@@ -43,7 +43,7 @@ export function AgeGateModal({ open, onConfirm }: AgeGateModalProps) {
               onClick={onConfirm}
               className="rounded-full bg-linear-to-r from-crimson via-scarlet to-rose-700 px-7 py-3 text-xs font-semibold uppercase tracking-[0.2em] text-white shadow-[0_0_28px_rgba(225,29,72,0.5)] hover:shadow-[0_0_38px_rgba(225,29,72,0.75)] transition-all cursor-pointer"
             >
-              I am 18+ • Enter Lounge
+              I am 21+ • Enter Lounge
             </button>
             <a
               href="https://www.google.com"

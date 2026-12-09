@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { DURATIONS, SESSION_FORMATS, type ModelProfile } from "@/data/models";
 import { ModelPortraitArt } from "./ModelPortraitArt";
+import { getSession, setDocument } from "@/lib/firebase";
 
 interface BookingModalProps {
   model: ModelProfile | null;
@@ -10,6 +12,7 @@ interface BookingModalProps {
 }
 
 export function BookingModal({ model, onClose }: BookingModalProps) {
+  const router = useRouter();
   const [formatId, setFormatId] = useState<string>(SESSION_FORMATS[0].id);
   const [durationMinutes, setDurationMinutes] = useState<number>(60);
   const [selectedSlot, setSelectedSlot] = useState<string>(
@@ -18,6 +21,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
   const [moodNotes, setMoodNotes] = useState<string>("");
   const [alias, setAlias] = useState<string>("");
   const [confirmedCode, setConfirmedCode] = useState<string | null>(null);
+  const [bookingError, setBookingError] = useState("");
 
   useEffect(() => {
     if (!model) return;
@@ -41,12 +45,33 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
       activeFormat.surcharge
   );
 
-  const handleConfirm = (e: React.FormEvent) => {
+  const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
-    const randomPass = `RD-${model.monogram}-${Math.floor(
-      1000 + Math.random() * 9000
-    )}`;
-    setConfirmedCode(randomPass);
+    setBookingError("");
+    try {
+      const user = await getSession();
+      if (!user || user.role !== "client" || user.status !== "active") {
+        router.push("/auth");
+        return;
+      }
+      const id = crypto.randomUUID();
+      await setDocument("bookings", id, {
+        clientUid: user.uid,
+        museId: model.id,
+        museName: model.name,
+        slot: selectedSlot,
+        format: activeFormat.id,
+        durationMinutes: activeDuration.minutes,
+        moodNotes,
+        alias,
+        estimatedTotal,
+        status: "requested",
+        createdAt: new Date().toISOString(),
+      }, user);
+      setConfirmedCode(`RD-${model.monogram}-${id.slice(0, 4).toUpperCase()}`);
+    } catch (error) {
+      setBookingError(error instanceof Error ? error.message : "Unable to submit your booking request.");
+    }
   };
 
   return (
@@ -77,6 +102,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
               theme={model.theme}
               monogram={model.monogram}
               name={model.name}
+              imageUrl={model.profileImage}
             />
             <div className="absolute inset-x-0 bottom-0 p-6 bg-linear-to-t from-obsidian via-obsidian/90 to-transparent">
               <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-champagne">
@@ -119,20 +145,19 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
             {confirmedCode ? (
               <div className="flex h-full flex-col justify-center py-6 text-center">
                 <span className="mx-auto inline-flex items-center gap-2 rounded-full border border-champagne/40 bg-champagne/10 px-4 py-1 text-[11px] uppercase tracking-[0.22em] text-champagne">
-                  Private Room Reserved
+                  Booking Request Submitted
                 </span>
                 <h4 className="mt-5 font-serif text-3xl italic text-blush">
-                  Your sanctuary with {model.name} is locked.
+                  Your request with {model.name} has been sent for review.
                 </h4>
                 <p className="mt-3 text-sm text-muted-rose max-w-md mx-auto">
-                  Use your encrypted access passkey below when entering the
-                  private room at{" "}
+                  Your requested session time is{" "}
                   <span className="text-blush font-medium">{selectedSlot}</span>.
                 </p>
 
                 <div className="mt-6 rounded-2xl border silk-border bg-obsidian/70 p-5 text-left space-y-2.5 max-w-md mx-auto w-full">
                   <div className="flex justify-between text-xs">
-                    <span className="text-muted-rose">Room Key</span>
+                    <span className="text-muted-rose">Request reference</span>
                     <span className="font-mono text-champagne font-semibold">
                       {confirmedCode}
                     </span>
@@ -147,7 +172,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                   </div>
                   <div className="flex justify-between text-xs pt-2 border-t silk-border">
                     <span className="text-muted-rose">
-                      Discreet Billing Total
+                      Estimated total
                     </span>
                     <span className="text-champagne font-semibold">
                       ${estimatedTotal} USD
@@ -156,7 +181,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                 </div>
 
                 <p className="mt-4 text-[11px] text-muted-rose/75">
-                  Statement descriptor: <span className="text-blush">RD STUDIO HOLDINGS</span>
+                  No payment is collected by this booking request.
                 </p>
 
                 <div className="mt-7 flex justify-center gap-3">
@@ -171,6 +196,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
               </div>
             ) : (
               <form onSubmit={handleConfirm} className="space-y-5">
+                {bookingError && <p role="alert" className="rounded-xl border border-scarlet/40 bg-crimson/20 p-3 text-xs text-blush">{bookingError}</p>}
                 <div>
                   <span className="text-[11px] uppercase tracking-[0.22em] text-champagne">
                     Private Session Concierge
@@ -307,14 +333,14 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t silk-border">
                   <div>
                     <div className="text-[11px] uppercase tracking-wider text-muted-rose">
-                      Encrypted Escrow Total
+                      Estimated Session Total
                     </div>
                     <div className="flex items-baseline gap-2">
                       <span className="font-serif text-3xl text-champagne">
                         ${estimatedTotal}
                       </span>
                       <span className="text-xs text-muted-rose">
-                        USD • Billed as RD Studio Holdings
+                        USD • Payment is not collected here
                       </span>
                     </div>
                   </div>
@@ -323,7 +349,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                     type="submit"
                     className="rounded-full bg-linear-to-r from-crimson via-scarlet to-rose-700 px-7 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-white shadow-[0_0_26px_rgba(225,29,72,0.5)] hover:shadow-[0_0_36px_rgba(225,29,72,0.75)] transition-all cursor-pointer"
                   >
-                    Reserve Private Room
+                    Request Private Room
                   </button>
                 </div>
               </form>
