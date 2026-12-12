@@ -42,7 +42,10 @@ stores profile metadata and media URLs.
   by administrators, not through public registration.
 - **Client**: Registers with email/password and must be at least 21. Clients can
   search published muses by name or caste, filter by gender, save favourites,
-  request bookings, and request account deletion.
+  request bookings, and request account deletion. The client dashboard
+  (`/dashboard`) has tabs for the roster, favourites, booking requests, and
+  account settings. Selecting a muse opens their full profile and published
+  photo/video gallery at `/muses/{id}`.
 
 Only published muses are visible to the public. The public roster is limited to
 six profiles; the “Load more” action directs visitors to registration. New muse

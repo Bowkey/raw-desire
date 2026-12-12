@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -205,12 +206,18 @@ export function LandingPage({ currentYear }: LandingPageProps) {
             {featuredModel && <div className="lg:col-span-5">
               <div className="group relative rounded-3xl border silk-border glass-boudoir p-3 shadow-[0_30px_90px_rgba(0,0,0,0.85)]">
                 <div className="relative h-107.5 sm:h-117.5 w-full rounded-2xl overflow-hidden">
-                  <ModelPortraitArt
-                    theme={featuredModel.theme}
-                    monogram={featuredModel.monogram}
-                    name={featuredModel.name}
-                    imageUrl={featuredModel.profileImage}
-                  />
+                  <Link
+                    href={`/muses/${encodeURIComponent(featuredModel.id)}`}
+                    aria-label={`View ${featuredModel.name}'s full muse profile`}
+                    className="absolute inset-0"
+                  >
+                    <ModelPortraitArt
+                      theme={featuredModel.theme}
+                      monogram={featuredModel.monogram}
+                      name={featuredModel.name}
+                      imageUrl={featuredModel.profileImage}
+                    />
+                  </Link>
 
                   <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
                     <span className="inline-flex items-center gap-2 rounded-full border border-scarlet/40 bg-obsidian/80 backdrop-blur-md px-3.5 py-1 text-[11px] uppercase tracking-[0.18em] text-blush">
@@ -227,7 +234,12 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                       {featuredModel.city} • Instant Room Open
                     </div>
                     <h2 className="mt-1 font-serif text-3xl text-blush">
-                      {featuredModel.name}
+                      <Link
+                        href={`/muses/${encodeURIComponent(featuredModel.id)}`}
+                        className="hover:text-champagne transition-colors"
+                      >
+                        {featuredModel.name}
+                      </Link>
                     </h2>
                     <p className="mt-1.5 text-xs text-muted-rose line-clamp-2">
                       {featuredModel.tagline}
@@ -359,12 +371,18 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                   >
                     {/* Visual Header */}
                     <div className="relative h-72 w-full overflow-hidden">
-                      <ModelPortraitArt
-                        theme={model.theme}
-                        monogram={model.monogram}
-                        name={model.name}
-                        imageUrl={model.profileImage}
-                      />
+                      <Link
+                        href={`/muses/${encodeURIComponent(model.id)}`}
+                        aria-label={`View ${model.name}'s full muse profile`}
+                        className="absolute inset-0"
+                      >
+                        <ModelPortraitArt
+                          theme={model.theme}
+                          monogram={model.monogram}
+                          name={model.name}
+                          imageUrl={model.profileImage}
+                        />
+                      </Link>
 
                       <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
                         <span
@@ -394,7 +412,12 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                           {model.city}
                         </div>
                         <h3 className="mt-0.5 font-serif text-3xl text-blush">
-                          {model.name}
+                          <Link
+                            href={`/muses/${encodeURIComponent(model.id)}`}
+                            className="hover:text-champagne transition-colors"
+                          >
+                            {model.name}
+                          </Link>
                         </h3>
                       </div>
                     </div>

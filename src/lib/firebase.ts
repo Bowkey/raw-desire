@@ -42,6 +42,19 @@ export interface MuseRecord {
   createdAt?: string;
 }
 
+export interface BookingRecord {
+  id: string;
+  clientUid: string;
+  museId: string;
+  museName: string;
+  slot: string;
+  format: string;
+  durationMinutes: number;
+  estimatedTotal: number;
+  status: string;
+  createdAt: string;
+}
+
 const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
 const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
 const authUrl = "https://identitytoolkit.googleapis.com/v1";
@@ -312,6 +325,36 @@ export async function queryPublishedMuses(user: AppUser | null, limit = 6) {
     document
       ? [{
           ...documentFields<Omit<MuseRecord, "id">>(document),
+          id: document.name.split("/").pop() ?? "",
+        }]
+      : [],
+  );
+}
+
+export async function queryClientBookings(user: AppUser) {
+  requireFirebaseConfig();
+  const response = await firestoreRequest<
+    { document?: { name: string; fields?: Record<string, Record<string, unknown>> } }[]
+  >(":runQuery", user, {
+    method: "POST",
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "bookings" }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: "clientUid" },
+            op: "EQUAL",
+            value: { stringValue: user.uid },
+          },
+        },
+        limit: 100,
+      },
+    }),
+  });
+  return response.flatMap(({ document }) =>
+    document
+      ? [{
+          ...documentFields<Omit<BookingRecord, "id">>(document),
           id: document.name.split("/").pop() ?? "",
         }]
       : [],
