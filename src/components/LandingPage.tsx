@@ -10,7 +10,6 @@ import {
   type ModelProfile,
   type SessionCategory,
 } from "@/data/models";
-import { AgeGateModal } from "./AgeGateModal";
 import { BookingModal } from "./BookingModal";
 import { ModelPortraitArt } from "./ModelPortraitArt";
 import { Navbar } from "./Navbar";
@@ -29,7 +28,6 @@ interface LandingPageProps {
 
 export function LandingPage({ currentYear }: LandingPageProps) {
   const router = useRouter();
-  const [ageVerified, setAgeVerified] = useState(false);
   const [selectedCategory, setSelectedCategory] =
     useState<SessionCategory>("All Muses");
   const [liveOnly, setLiveOnly] = useState(false);
@@ -115,8 +113,6 @@ export function LandingPage({ currentYear }: LandingPageProps) {
     <div id="top" className="relative min-h-screen bg-obsidian text-blush">
       {/* Ambient background glow */}
       <div className="pointer-events-none fixed inset-0 velvet-glow" />
-
-      <AgeGateModal open={!ageVerified} onConfirm={() => setAgeVerified(true)} />
 
       <BookingModal
         key={bookingModel?.id ?? "closed"}

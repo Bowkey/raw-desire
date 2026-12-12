@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { MODELS } from "@/data/models";
-import { AgeGateModal } from "@/components/AgeGateModal";
 import { BookingModal } from "@/components/BookingModal";
 import {
   getDocument,
@@ -42,7 +41,6 @@ export default function MusePage({ id }: { id: string }) {
   const [muse, setMuse] = useState<MuseRecord | null>(null);
   const [user, setUser] = useState<AppUser | null>(null);
   const [bookingOpen, setBookingOpen] = useState(false);
-  const [ageVerified, setAgeVerified] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [sessionError, setSessionError] = useState("");
@@ -124,7 +122,6 @@ export default function MusePage({ id }: { id: string }) {
   return (
     <main className="relative min-h-screen overflow-hidden bg-obsidian px-4 py-6 text-blush sm:px-6 sm:py-8">
       <div className="pointer-events-none fixed inset-0 velvet-glow" />
-      <AgeGateModal open={!ageVerified} onConfirm={() => setAgeVerified(true)} />
       <div className="relative z-10 mx-auto max-w-7xl">
         <BookingModal
           model={bookingOpen && muse ? mapMuseToModel(muse) : null}

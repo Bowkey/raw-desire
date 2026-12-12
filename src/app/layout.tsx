@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { AgeVerificationProvider } from "@/components/AgeVerificationProvider";
 
 import "./globals.css";
 
@@ -38,7 +39,7 @@ export default function RootLayout({
       className={`${cormorant.variable} ${jakarta.variable} ${geistMono.variable} h-full antialiased dark`}
     >
       <body className="min-h-full flex flex-col bg-obsidian text-blush font-sans">
-        {children}
+        <AgeVerificationProvider>{children}</AgeVerificationProvider>
       </body>
     </html>
   );
