@@ -10,6 +10,7 @@ import {
   type ModelProfile,
   type SessionCategory,
 } from "@/data/models";
+import { useAgeVerification } from "./AgeVerificationProvider";
 import { BookingModal } from "./BookingModal";
 import { ModelPortraitArt } from "./ModelPortraitArt";
 import { Navbar } from "./Navbar";
@@ -28,6 +29,7 @@ interface LandingPageProps {
 
 export function LandingPage({ currentYear }: LandingPageProps) {
   const router = useRouter();
+  const requestAgeVerification = useAgeVerification();
   const [selectedCategory, setSelectedCategory] =
     useState<SessionCategory>("All Muses");
   const [liveOnly, setLiveOnly] = useState(false);
@@ -816,7 +818,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
             </a>
             <button
               type="button"
-              onClick={() => setAgeVerified(false)}
+              onClick={requestAgeVerification}
               className="hover:text-champagne transition-colors cursor-pointer"
             >
               21+ Compliance Notice
