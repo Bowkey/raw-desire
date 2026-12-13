@@ -5,6 +5,10 @@ import { adminErrorResponse, requireAdmin } from "@/lib/admin-auth";
 export async function POST(request: Request) {
   try {
     await requireAdmin(request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? null);
+    const body = await request.json() as { purpose?: string };
+    if (body.purpose !== "muse" && body.purpose !== "bitcoin-qr") {
+      return NextResponse.json({ error: "Choose an allowed Cloudinary upload purpose." }, { status: 400 });
+    }
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
     const apiKey = process.env.CLOUDINARY_API_KEY;
     const apiSecret = process.env.CLOUDINARY_API_SECRET;
@@ -13,7 +17,7 @@ export async function POST(request: Request) {
     }
 
     const timestamp = Math.floor(Date.now() / 1000);
-    const folder = "raw-desire/muses";
+    const folder = body.purpose === "bitcoin-qr" ? "raw-desire/payment-qr" : "raw-desire/muses";
     const signature = createHash("sha1")
       .update(`folder=${folder}&timestamp=${timestamp}${apiSecret}`)
       .digest("hex");

@@ -97,26 +97,23 @@ service cloud.firestore {
 
     match /bookings/{bookingId} {
       allow get, list: if isAdmin() || (isActiveClient() && resource.data.clientUid == request.auth.uid);
-      allow create: if isActiveClient()
-        && request.resource.data.keys().hasOnly([
-          'clientUid',
-          'museId',
-          'museName',
-          'slot',
-          'format',
-          'durationMinutes',
-          'moodNotes',
-          'alias',
-          'estimatedTotal',
-          'status',
-          'createdAt'
+      allow create: if isAdmin();
+      allow update: if isAdmin() || (
+        isActiveClient()
+        && resource.data.clientUid == request.auth.uid
+        && resource.data.paymentMethod == 'bitcoin'
+        && resource.data.paymentStatus == 'pending'
+        && resource.data.status == 'payment_pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'bitcoinTxId',
+          'paymentStatus'
         ])
-        && request.resource.data.clientUid == request.auth.uid
-        && request.resource.data.museId is string
-        && exists(/databases/$(database)/documents/muses/$(request.resource.data.museId))
-        && get(/databases/$(database)/documents/muses/$(request.resource.data.museId)).data.published == true
-        && request.resource.data.status == 'requested';
-      allow update, delete: if isAdmin();
+        && request.resource.data.paymentStatus == 'verification_pending'
+        && request.resource.data.bitcoinTxId is string
+        && request.resource.data.bitcoinTxId.size() >= 20
+        && request.resource.data.bitcoinTxId.size() <= 200
+      );
+      allow delete: if isAdmin();
     }
 
     match /{document=**} {

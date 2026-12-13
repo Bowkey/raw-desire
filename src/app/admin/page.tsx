@@ -14,6 +14,7 @@ import {
   MUSE_THEMES,
   setDocument,
   type AppUser,
+  type BookingRecord,
   type MuseRecord,
 } from "@/lib/firebase";
 
@@ -38,6 +39,7 @@ interface MuseFormState {
   caste: string;
   nationality: string;
   bookingPrice: string;
+  overnightPrice: string;
   rating: string;
   hourlyRate: string;
   theme: string;
@@ -55,6 +57,7 @@ const emptyMuse: MuseFormState = {
   caste: "",
   nationality: "",
   bookingPrice: "",
+  overnightPrice: "",
   rating: "",
   hourlyRate: "",
   theme: "",
@@ -67,6 +70,7 @@ export default function AdminPage() {
   const router = useRouter();
   const [admin, setAdmin] = useState<AppUser | null>(null);
   const [muses, setMuses] = useState<MuseRecord[]>([]);
+  const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [clients, setClients] = useState<ManagedUser[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,15 +84,26 @@ export default function AdminPage() {
   const [siteName, setSiteName] = useState("Raw Desire");
   const [siteAnnouncement, setSiteAnnouncement] = useState("");
   const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [bitcoinAddress, setBitcoinAddress] = useState("");
+  const [bitcoinQrUrl, setBitcoinQrUrl] = useState("");
+  const [bitcoinQrFile, setBitcoinQrFile] = useState<File | null>(null);
 
   async function loadData(user: AppUser) {
-    const [allMuses, allUsers, allAnnouncements, settings] = await Promise.all([
+    const [allMuses, allUsers, allAnnouncements, allBookings, settings] = await Promise.all([
       listDocuments<MuseRecord>("muses", user),
       listDocuments<ManagedUser>("users", user),
       listDocuments<Announcement>("announcements", user),
-      getDocument<{ siteName?: string; announcement?: string; maintenanceMode?: boolean }>("settings", "platform", user),
+      listDocuments<BookingRecord>("bookings", user),
+      getDocument<{
+        siteName?: string;
+        announcement?: string;
+        maintenanceMode?: boolean;
+        bitcoinAddress?: string;
+        bitcoinQrUrl?: string;
+      }>("settings", "platform", user),
     ]);
     setMuses(allMuses);
+    setBookings(allBookings.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
     setClients(allUsers
       .map((item) => ({ ...item, uid: item.id }))
       .filter((item) => item.role === "client"));
@@ -97,6 +112,8 @@ export default function AdminPage() {
       setSiteName(settings.siteName ?? "Raw Desire");
       setSiteAnnouncement(settings.announcement ?? "");
       setMaintenanceMode(settings.maintenanceMode ?? false);
+      setBitcoinAddress(settings.bitcoinAddress ?? "");
+      setBitcoinQrUrl(settings.bitcoinQrUrl ?? "");
     }
   }
 
@@ -129,12 +146,16 @@ export default function AdminPage() {
     if (admin) await loadData(admin);
   }
 
-  async function uploadMedia(files: File[]) {
+  async function uploadMedia(files: File[], purpose: "muse" | "bitcoin-qr" = "muse") {
     if (files.length === 0) return [];
     if (!admin) throw new Error("Administrator session is required for media uploads.");
     const signatureResponse = await fetch("/api/admin/cloudinary-signature", {
       method: "POST",
-      headers: { Authorization: `Bearer ${admin.idToken}` },
+      headers: {
+        Authorization: `Bearer ${admin.idToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ purpose }),
     });
     const uploadAuth = await signatureResponse.json() as {
       cloudName?: string;
@@ -182,6 +203,7 @@ export default function AdminPage() {
         ...(museForm.caste && { caste: museForm.caste }),
         ...(museForm.nationality && { nationality: museForm.nationality }),
         ...(museForm.bookingPrice && { bookingPrice: Number(museForm.bookingPrice) }),
+        ...(museForm.overnightPrice && { overnightPrice: Number(museForm.overnightPrice) }),
         ...(museForm.hourlyRate && { hourlyRate: Number(museForm.hourlyRate) }),
         ...(rating !== undefined && { rating }),
         ...(museForm.theme && { theme: museForm.theme }),

@@ -1,0 +1,130 @@
+import { randomUUID } from "node:crypto";
+import { NextResponse } from "next/server";
+import { calculateBookingTotal } from "@/lib/booking-pricing";
+import { getBitcoinQuote } from "@/lib/bitcoin-price";
+import {
+  createFirestoreRecord,
+  getFirebaseServiceAccessToken,
+  getFirestoreRecord,
+} from "@/lib/firestore-rest-server";
+import { PaymentAuthError, requireActiveClient } from "@/lib/payment-auth";
+
+interface CreateBookingBody {
+  museId?: string;
+  bookingType?: "session" | "overnight";
+  meetingDate?: string;
+  slot?: string;
+  format?: string;
+  durationMinutes?: number;
+  moodNotes?: string;
+  alias?: string;
+  paymentMethod?: "ccbill" | "bitcoin";
+}
+
+export async function POST(request: Request) {
+  try {
+    const idToken = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? null;
+    const client = await requireActiveClient(idToken);
+    const body = await request.json() as CreateBookingBody;
+
+    if (
+      typeof body.museId !== "string" ||
+      !body.museId ||
+      !["session", "overnight"].includes(body.bookingType ?? "") ||
+      !["ccbill", "bitcoin"].includes(body.paymentMethod ?? "") ||
+      typeof body.meetingDate !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(body.meetingDate) ||
+      body.meetingDate < new Date().toISOString().slice(0, 10)
+    ) {
+      return NextResponse.json({ error: "Choose a valid muse, booking type, payment method, and future meeting date." }, { status: 400 });
+    }
+
+    const muse = await getFirestoreRecord("muses", body.museId, client.idToken);
+    if (!muse || muse.published !== true || typeof muse.fullname !== "string") {
+      return NextResponse.json({ error: "This muse is not available for booking." }, { status: 404 });
+    }
+
+    const bookingType = body.bookingType as "session" | "overnight";
+    const paymentMethod = body.paymentMethod as "ccbill" | "bitcoin";
+    const format = bookingType === "overnight" ? "overnight" : body.format;
+    const durationMinutes = bookingType === "overnight" ? 0 : body.durationMinutes;
+    const slot = typeof body.slot === "string" ? body.slot.trim().slice(0, 80) : "";
+    if (!slot) return NextResponse.json({ error: "Choose a meeting time." }, { status: 400 });
+
+    let estimatedTotal: number;
+    try {
+      estimatedTotal = calculateBookingTotal(
+        {
+          bookingPrice: typeof muse.bookingPrice === "number" ? muse.bookingPrice : undefined,
+          overnightPrice: typeof muse.overnightPrice === "number" ? muse.overnightPrice : undefined,
+        },
+        {
+          bookingType,
+          durationMinutes: durationMinutes ?? 0,
+          format: format ?? "",
+        },
+      );
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid booking price." }, { status: 400 });
+    }
+
+    const bookingId = randomUUID();
+    const now = new Date().toISOString();
+    const booking: Record<string, unknown> = {
+      clientUid: client.uid,
+      museId: body.museId,
+      museName: muse.fullname,
+      slot,
+      format,
+      durationMinutes,
+      moodNotes: typeof body.moodNotes === "string" ? body.moodNotes.trim().slice(0, 500) : "",
+      alias: typeof body.alias === "string" ? body.alias.trim().slice(0, 80) : "",
+      estimatedTotal,
+      bookingType,
+      meetingDate: body.meetingDate,
+      paymentMethod,
+      paymentStatus: "pending",
+      status: "payment_pending",
+      createdAt: now,
+    };
+
+    if (paymentMethod === "bitcoin") {
+      const settings = await getFirestoreRecord("settings", "platform", client.idToken);
+      const bitcoinAddress = typeof settings?.bitcoinAddress === "string" ? settings.bitcoinAddress.trim() : "";
+      const bitcoinQrUrl = typeof settings?.bitcoinQrUrl === "string" ? settings.bitcoinQrUrl : "";
+      if (!bitcoinAddress) {
+        return NextResponse.json({ error: "Bitcoin payments are not available yet. Contact the administrator." }, { status: 503 });
+      }
+      const quote = await getBitcoinQuote(estimatedTotal);
+      Object.assign(booking, {
+        bitcoinAddress,
+        bitcoinQrUrl,
+        bitcoinAmount: quote.amount,
+        bitcoinUsdRate: quote.usdRate,
+        bitcoinQuotedAt: quote.quotedAt,
+        bitcoinQuoteExpiresAt: quote.expiresAt,
+      });
+    }
+
+    const accessToken = await getFirebaseServiceAccessToken();
+    await createFirestoreRecord("bookings", bookingId, booking, accessToken);
+    return NextResponse.json({
+      bookingId,
+      estimatedTotal,
+      bitcoinAmount: booking.bitcoinAmount,
+      bitcoinAddress: booking.bitcoinAddress,
+      bitcoinQrUrl: booking.bitcoinQrUrl,
+      bitcoinUsdRate: booking.bitcoinUsdRate,
+      bitcoinQuotedAt: booking.bitcoinQuotedAt,
+      bitcoinQuoteExpiresAt: booking.bitcoinQuoteExpiresAt,
+    }, { status: 201 });
+  } catch (error) {
+    if (error instanceof PaymentAuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    console.error("Booking creation failed:", error);
+    return NextResponse.json({
+      error: error instanceof Error ? error.message : "Unable to create the booking request.",
+    }, { status: 500 });
+  }
+}
