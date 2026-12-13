@@ -23,11 +23,31 @@ stores profile metadata and media URLs.
    UID under Authentication and change `users/{uid}.role` to `admin`. Keep its
    `status` as `active`. The Firestore rules prevent clients from assigning
    themselves admin or muse roles.
-6. To allow administrators to permanently delete client accounts, configure
-   `FIREBASE_SERVICE_ACCOUNT_JSON` as a server-side environment secret with a
-   service account authorized to manage Firebase Authentication and Firestore.
+6. Configure `FIREBASE_SERVICE_ACCOUNT_JSON` as a server-side environment secret
+   containing a service account authorized to write Firestore and manage Firebase
+   Authentication. It is used to create server-priced bookings, process verified
+   payment notifications, and allow administrators to delete client accounts.
    Never prefix this value with `NEXT_PUBLIC_` or commit it.
-7. Start the app:
+7. For CCBill, configure these server-side environment variables:
+
+   - `CCBILL_FLEX_ID`: the hosted FlexForm ID.
+   - `CCBILL_CLIENT_SUBACC`: the merchant subaccount used by the FlexForm.
+   - `CCBILL_CLIENT_ACCNUM`: the matching CCBill account number for webhook validation.
+   - `CCBILL_ENCRYPTION_KEY`: the server-only dynamic-pricing/webhook key supplied by CCBill.
+   - `CCBILL_WEBHOOK_SECRET`: a unique random token used only in the configured webhook URL.
+
+   Enable Dynamic Pricing for the FlexForm and configure it for a one-time charge
+   with no recurring rebills. Configure the `NewSaleSuccess` webhook to call
+   `/api/payments/ccbill/webhook` with `clientAccnum`, `clientSubacc`,
+   `eventType=NewSaleSuccess`, and the matching `secret` query parameter. Keep
+   the webhook URL/token private. The webhook validates the callback token,
+   CCBill's dynamic-pricing digest, and the charged USD amount before marking a booking paid.
+   Never put CCBill secrets in browser code.
+8. In Admin → Platform settings, set the Bitcoin address and optionally upload
+   its QR image. Bitcoin amounts use Coinbase's live BTC/USD spot quote; each
+   booking stores the quote and expiry time. Clients submit a transaction ID and
+   an administrator must verify it before the booking is confirmed.
+9. Start the app:
 
    ```sh
    npm install
@@ -37,12 +57,15 @@ stores profile metadata and media URLs.
 ## Roles and data
 
 - **Admin**: Creates and publishes muse profiles, sets ratings and platform
-  settings, publishes announcements, and manages client accounts.
+  settings (including Bitcoin payment details), manages per-muse overnight
+  prices and client accounts, reviews Bitcoin payments, and publishes
+  announcements.
 - **Muse**: A reserved account role; muse profiles are created and controlled
   by administrators, not through public registration.
 - **Client**: Registers with email/password and must be at least 21. Clients can
   search published muses by name or caste, filter by gender, save favourites,
-  request bookings, and request account deletion. The client dashboard
+  request session or overnight bookings for a desired date, pay through CCBill
+  or Bitcoin, and request account deletion. The client dashboard
   (`/dashboard`) has tabs for the roster, favourites, booking requests, and
   account settings. Selecting a muse opens their full profile and published
   photo/video gallery at `/muses/{id}`.

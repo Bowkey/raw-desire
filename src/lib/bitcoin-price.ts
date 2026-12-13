@@ -3,7 +3,6 @@ export interface BitcoinQuote {
   usdAmount: number;
   usdRate: number;
   quotedAt: string;
-  expiresAt: string;
 }
 
 export async function getBitcoinQuote(usdAmount: number): Promise<BitcoinQuote> {
@@ -25,6 +24,5 @@ export async function getBitcoinQuote(usdAmount: number): Promise<BitcoinQuote> 
     usdAmount: Math.round(usdAmount * 100) / 100,
     usdRate,
     quotedAt: quotedAt.toISOString(),
-    expiresAt: new Date(quotedAt.getTime() + 15 * 60 * 1000).toISOString(),
   };
 }

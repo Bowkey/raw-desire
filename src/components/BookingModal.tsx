@@ -2,9 +2,32 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { DURATIONS, SESSION_FORMATS, type ModelProfile } from "@/data/models";
 import { ModelPortraitArt } from "./ModelPortraitArt";
-import { getSession, setDocument } from "@/lib/firebase";
+import { getSession } from "@/lib/firebase";
+import { calculateBookingTotal } from "@/lib/booking-pricing";
+
+interface CreatedBooking {
+  id: string;
+  estimatedTotal: number;
+  bitcoinAmount?: string;
+  bitcoinAddress?: string;
+  bitcoinQrUrl?: string;
+  bitcoinUsdRate?: number;
+  bitcoinQuotedAt?: string;
+}
+
+interface BookingCreationResponse {
+  bookingId?: string;
+  estimatedTotal?: number;
+  bitcoinAmount?: string;
+  bitcoinAddress?: string;
+  bitcoinQrUrl?: string;
+  bitcoinUsdRate?: number;
+  bitcoinQuotedAt?: string;
+  error?: string;
+}
 
 interface BookingModalProps {
   model: ModelProfile | null;
@@ -15,12 +38,18 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
   const router = useRouter();
   const [formatId, setFormatId] = useState<string>(SESSION_FORMATS[0].id);
   const [durationMinutes, setDurationMinutes] = useState<number>(60);
+  const [bookingType, setBookingType] = useState<"session" | "overnight">("session");
+  const [meetingDate, setMeetingDate] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"ccbill" | "bitcoin">("ccbill");
   const [selectedSlot, setSelectedSlot] = useState<string>(
     model?.slots[0] ?? "22:30"
   );
   const [moodNotes, setMoodNotes] = useState<string>("");
   const [alias, setAlias] = useState<string>("");
-  const [confirmedCode, setConfirmedCode] = useState<string | null>(null);
+  const [createdBooking, setCreatedBooking] = useState<CreatedBooking | null>(null);
+  const [bitcoinTxId, setBitcoinTxId] = useState("");
+  const [bitcoinSubmitted, setBitcoinSubmitted] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [bookingError, setBookingError] = useState("");
 
   useEffect(() => {
@@ -39,14 +68,91 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
   const activeDuration =
     DURATIONS.find((d) => d.minutes === durationMinutes) ?? DURATIONS[1];
 
-  const estimatedTotal = Math.max(
-    120,
-    Math.round(model.baseRate30Min * activeDuration.multiplier) +
-      activeFormat.surcharge
-  );
+  let estimatedTotal: number | null = null;
+  try {
+    estimatedTotal = calculateBookingTotal(
+      { bookingPrice: model.baseRate30Min, overnightPrice: model.overnightPrice },
+      {
+        bookingType,
+        durationMinutes: activeDuration.minutes,
+        format: activeFormat.id,
+      },
+    );
+  } catch {
+    estimatedTotal = null;
+  }
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
+    setBookingError("");
+    setBusy(true);
+    try {
+      const user = await getSession();
+      if (!user || user.role !== "client" || user.status !== "active") {
+        router.push("/auth");
+        return;
+      }
+      const response = await fetch("/api/bookings", {
+        method: "POST",
+        headers: {
+        Authorization: `Bearer ${user.idToken}`,
+        "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+        museId: model.id,
+        bookingType,
+        meetingDate,
+        slot: selectedSlot,
+        format: activeFormat.id,
+        durationMinutes: activeDuration.minutes,
+        moodNotes,
+        alias,
+        paymentMethod,
+        }),
+      });
+      const result = await response.json() as BookingCreationResponse;
+      if (!response.ok || !result.bookingId) {
+        throw new Error(result.error ?? "Unable to create the booking request.");
+      }
+      const booking: CreatedBooking = {
+        id: result.bookingId,
+        estimatedTotal: result.estimatedTotal ?? 0,
+        bitcoinAmount: result.bitcoinAmount,
+        bitcoinAddress: result.bitcoinAddress,
+        bitcoinQrUrl: result.bitcoinQrUrl,
+        bitcoinUsdRate: result.bitcoinUsdRate,
+        bitcoinQuotedAt: result.bitcoinQuotedAt,
+      };
+      setCreatedBooking(booking);
+      if (paymentMethod === "ccbill") {
+        await startCcbillCheckout(booking.id, user.idToken);
+      }
+    } catch (error) {
+      setBookingError(error instanceof Error ? error.message : "Unable to submit your booking request.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  async function startCcbillCheckout(bookingId: string, idToken: string) {
+    const response = await fetch("/api/payments/ccbill/checkout", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ bookingId }),
+    });
+    const result = await response.json() as { checkoutUrl?: string; error?: string };
+    if (!response.ok || !result.checkoutUrl) {
+      throw new Error(result.error ?? "Unable to start CCBill checkout.");
+    }
+    window.location.assign(result.checkoutUrl);
+  }
+
+  async function submitBitcoinTransaction() {
+    if (!createdBooking) return;
+    setBusy(true);
     setBookingError("");
     try {
       const user = await getSession();
@@ -54,25 +160,26 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
         router.push("/auth");
         return;
       }
-      const id = crypto.randomUUID();
-      await setDocument("bookings", id, {
-        clientUid: user.uid,
-        museId: model.id,
-        museName: model.name,
-        slot: selectedSlot,
-        format: activeFormat.id,
-        durationMinutes: activeDuration.minutes,
-        moodNotes,
-        alias,
-        estimatedTotal,
-        status: "requested",
-        createdAt: new Date().toISOString(),
-      }, user);
-      setConfirmedCode(`RD-${model.monogram}-${id.slice(0, 4).toUpperCase()}`);
+      const response = await fetch("/api/bookings/bitcoin-txid", {
+        method: "POST",
+        headers: {
+        Authorization: `Bearer ${user.idToken}`,
+        "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+        bookingId: createdBooking.id,
+        transactionId: bitcoinTxId,
+        }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Unable to submit the transaction ID.");
+      setBitcoinSubmitted(true);
     } catch (error) {
-      setBookingError(error instanceof Error ? error.message : "Unable to submit your booking request.");
+      setBookingError(error instanceof Error ? error.message : "Unable to submit the transaction ID.");
+    } finally {
+      setBusy(false);
     }
-  };
+  }
 
   return (
     <div
@@ -142,16 +249,20 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
 
           {/* Right Booking Form or Confirmation */}
           <div className="md:col-span-7 p-6 sm:p-8">
-            {confirmedCode ? (
+            {createdBooking ? (
               <div className="flex h-full flex-col justify-center py-6 text-center">
                 <span className="mx-auto inline-flex items-center gap-2 rounded-full border border-champagne/40 bg-champagne/10 px-4 py-1 text-[11px] uppercase tracking-[0.22em] text-champagne">
-                  Booking Request Submitted
+                  {paymentMethod === "bitcoin"
+                    ? bitcoinSubmitted ? "Payment Submitted for Review" : "Bitcoin Payment Instructions"
+                    : "Booking Payment"}
                 </span>
                 <h4 className="mt-5 font-serif text-3xl italic text-blush">
-                  Your request with {model.name} has been sent for review.
+                  {paymentMethod === "bitcoin"
+                    ? bitcoinSubmitted ? "Your transaction is being reviewed." : `Complete payment for ${model.name}.`
+                    : `Continue securely with CCBill.`}
                 </h4>
                 <p className="mt-3 text-sm text-muted-rose max-w-md mx-auto">
-                  Your requested session time is{" "}
+                  Meeting requested for <span className="text-blush font-medium">{meetingDate}</span> at{" "}
                   <span className="text-blush font-medium">{selectedSlot}</span>.
                 </p>
 
@@ -159,30 +270,85 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                   <div className="flex justify-between text-xs">
                     <span className="text-muted-rose">Request reference</span>
                     <span className="font-mono text-champagne font-semibold">
-                      {confirmedCode}
+                      RD-{model.monogram}-{createdBooking.id.slice(0, 4).toUpperCase()}
                     </span>
                   </div>
                   <div className="flex justify-between text-xs">
+                    <span className="text-muted-rose">Booking type</span>
+                    <span className="text-blush">{bookingType === "overnight" ? "Overnight" : "Private session"}</span>
+                  </div>
+                  {bookingType === "session" && <div className="flex justify-between text-xs">
                     <span className="text-muted-rose">Experience</span>
-                    <span className="text-blush">{activeFormat.label}</span>
-                  </div>
-                  <div className="flex justify-between text-xs">
-                    <span className="text-muted-rose">Duration</span>
-                    <span className="text-blush">{activeDuration.label}</span>
-                  </div>
+                    <span className="text-blush">{activeFormat.label} · {activeDuration.label}</span>
+                  </div>}
                   <div className="flex justify-between text-xs pt-2 border-t silk-border">
-                    <span className="text-muted-rose">
-                      Estimated total
-                    </span>
+                    <span className="text-muted-rose">Total due</span>
                     <span className="text-champagne font-semibold">
-                      ${estimatedTotal} USD
+                      ${createdBooking.estimatedTotal} USD
                     </span>
                   </div>
                 </div>
 
-                <p className="mt-4 text-[11px] text-muted-rose/75">
-                  No payment is collected by this booking request.
-                </p>
+                {bookingError && <p role="alert" className="mx-auto mt-4 max-w-md rounded-xl border border-scarlet/40 bg-crimson/20 p-3 text-xs text-blush">{bookingError}</p>}
+
+                {paymentMethod === "bitcoin" && !bitcoinSubmitted && <div className="mx-auto mt-5 w-full max-w-md rounded-2xl border silk-border bg-obsidian/60 p-4 text-left">
+                  {createdBooking.bitcoinQrUrl && <Image
+                    src={createdBooking.bitcoinQrUrl}
+                    alt="Bitcoin payment QR code"
+                    width={220}
+                    height={220}
+                    unoptimized
+                    className="mx-auto mb-4 rounded-lg"
+                  />}
+                  <p className="text-[11px] uppercase tracking-wider text-muted-rose">Send exactly</p>
+                  <p className="mt-1 font-mono text-2xl text-champagne">{createdBooking.bitcoinAmount} BTC</p>
+                  <p className="mt-1 text-xs text-muted-rose">Live quote: ${createdBooking.bitcoinUsdRate?.toLocaleString()} USD/BTC · quoted {createdBooking.bitcoinQuotedAt ? new Date(createdBooking.bitcoinQuotedAt).toLocaleString() : "—"}</p>
+                  <p className="mt-3 break-all rounded-lg bg-black/30 p-3 font-mono text-xs text-blush">{createdBooking.bitcoinAddress}</p>
+                  {createdBooking.bitcoinAddress && createdBooking.bitcoinAmount && <a
+                    href={`bitcoin:${createdBooking.bitcoinAddress}?amount=${createdBooking.bitcoinAmount}`}
+                    className="mt-3 inline-block text-xs text-champagne underline"
+                  >Open in a Bitcoin wallet</a>}
+                  <form onSubmit={(event) => { event.preventDefault(); void submitBitcoinTransaction(); }} className="mt-4 space-y-3">
+                    <label className="block text-xs text-muted-rose" htmlFor="bitcoin-txid">Transaction ID</label>
+                    <input
+                      id="bitcoin-txid"
+                      required
+                      minLength={20}
+                      maxLength={200}
+                      value={bitcoinTxId}
+                      onChange={(event) => setBitcoinTxId(event.target.value)}
+                      className="w-full rounded-xl border silk-border bg-obsidian/75 px-3 py-2.5 text-xs text-blush focus:border-champagne/50 focus:outline-none"
+                      placeholder="Paste your Bitcoin transaction ID"
+                    />
+                    <button disabled={busy || bitcoinTxId.trim().length < 20} className="w-full rounded-full border border-champagne/40 px-5 py-2.5 text-xs uppercase tracking-wider text-champagne disabled:opacity-50">
+                      {busy ? "Submitting..." : "Submit transaction ID"}
+                    </button>
+                  </form>
+                </div>}
+
+                {paymentMethod === "bitcoin" && bitcoinSubmitted && <p className="mt-4 text-xs text-muted-rose">The administrator will verify the transaction before confirming your booking.</p>}
+
+                {paymentMethod === "ccbill" && <div className="mx-auto mt-5 max-w-md">
+                  <p className="text-xs text-muted-rose">You will be redirected to CCBill’s secure checkout. Your booking is confirmed after the payment notification is verified.</p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setBookingError("");
+                      try {
+                        const user = await getSession();
+                        if (!user) throw new Error("Sign in again to continue to checkout.");
+                        await startCcbillCheckout(createdBooking.id, user.idToken);
+                      } catch (error) {
+                        setBookingError(error instanceof Error ? error.message : "Unable to start CCBill checkout.");
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="mt-4 rounded-full bg-linear-to-r from-crimson to-scarlet px-7 py-2.5 text-xs font-semibold uppercase tracking-widest text-white disabled:opacity-50"
+                  >{busy ? "Connecting..." : "Continue to CCBill"}</button>
+                </div>}
 
                 <div className="mt-7 flex justify-center gap-3">
                   <button
@@ -199,15 +365,43 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                 {bookingError && <p role="alert" className="rounded-xl border border-scarlet/40 bg-crimson/20 p-3 text-xs text-blush">{bookingError}</p>}
                 <div>
                   <span className="text-[11px] uppercase tracking-[0.22em] text-champagne">
-                    Private Session Concierge
+                    Booking Concierge
                   </span>
                   <h4 className="mt-1 font-serif text-2xl text-blush">
                     Tailor Your Encounter
                   </h4>
                 </div>
 
-                {/* Experience Format */}
                 <div>
+                  <label className="block text-xs uppercase tracking-wider text-muted-rose mb-2">Booking type</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => setBookingType("session")} className={`rounded-xl border px-4 py-3 text-left text-sm transition-all ${bookingType === "session" ? "border-scarlet bg-crimson/20 text-blush" : "silk-border bg-obsidian/50 text-muted-rose"}`}>
+                      Private session
+                    </button>
+                    <button type="button" disabled={!model.overnightPrice || model.overnightPrice < 1} onClick={() => setBookingType("overnight")} className={`rounded-xl border px-4 py-3 text-left text-sm transition-all disabled:cursor-not-allowed disabled:opacity-40 ${bookingType === "overnight" ? "border-scarlet bg-crimson/20 text-blush" : "silk-border bg-obsidian/50 text-muted-rose"}`}>
+                      Overnight · {model.overnightPrice ? `$${model.overnightPrice} USD` : "Unavailable"}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="meeting-date" className="block text-xs uppercase tracking-wider text-muted-rose mb-2">Desired meeting date</label>
+                  <input
+                    id="meeting-date"
+                    type="date"
+                    required
+                    min={(() => {
+                      const today = new Date();
+                      return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+                    })()}
+                    value={meetingDate}
+                    onChange={(event) => setMeetingDate(event.target.value)}
+                    className="w-full rounded-xl border silk-border bg-obsidian/70 px-3.5 py-2.5 text-sm text-blush focus:border-champagne/60 focus:outline-none"
+                  />
+                </div>
+
+                {/* Experience Format */}
+                {bookingType === "session" && <div>
                   <label className="block text-xs uppercase tracking-wider text-muted-rose mb-2">
                     Session Format
                   </label>
@@ -244,11 +438,11 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                       );
                     })}
                   </div>
-                </div>
+                </div>}
 
                 {/* Duration & Time Slot */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
+                  {bookingType === "session" && <div>
                     <label className="block text-xs uppercase tracking-wider text-muted-rose mb-2">
                       Duration
                     </label>
@@ -268,9 +462,9 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </div>}
 
-                  <div>
+                  <div className={bookingType === "overnight" ? "sm:col-span-2" : ""}>
                     <label className="block text-xs uppercase tracking-wider text-muted-rose mb-2">
                       Private Slot ({model.timezone})
                     </label>
@@ -329,27 +523,46 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                   </div>
                 </div>
 
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-muted-rose mb-2">Payment method</label>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {([
+                      ["ccbill", "Credit / debit card", "Secure hosted checkout"],
+                      ["bitcoin", "Bitcoin", "Live BTC/USD quote · admin verified"],
+                    ] as const).map(([method, label, detail]) => <button
+                      key={method}
+                      type="button"
+                      onClick={() => setPaymentMethod(method)}
+                      className={`rounded-xl border px-4 py-3 text-left transition-all ${paymentMethod === method ? "border-champagne bg-champagne/10" : "silk-border bg-obsidian/50"}`}
+                    >
+                      <span className="block text-sm text-blush">{label}</span>
+                      <span className="mt-1 block text-[11px] text-muted-rose">{detail}</span>
+                    </button>)}
+                  </div>
+                </div>
+
                 {/* Checkout Summary */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t silk-border">
                   <div>
                     <div className="text-[11px] uppercase tracking-wider text-muted-rose">
-                      Estimated Session Total
+                      {bookingType === "overnight" ? "Overnight total" : "Session total"}
                     </div>
                     <div className="flex items-baseline gap-2">
                       <span className="font-serif text-3xl text-champagne">
-                        ${estimatedTotal}
+                        {estimatedTotal === null ? "—" : `$${estimatedTotal}`}
                       </span>
                       <span className="text-xs text-muted-rose">
-                        USD • Payment is not collected here
+                        USD · paid at request
                       </span>
                     </div>
                   </div>
 
                   <button
                     type="submit"
-                    className="rounded-full bg-linear-to-r from-crimson via-scarlet to-rose-700 px-7 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-white shadow-[0_0_26px_rgba(225,29,72,0.5)] hover:shadow-[0_0_36px_rgba(225,29,72,0.75)] transition-all cursor-pointer"
+                    disabled={busy || estimatedTotal === null || !meetingDate}
+                    className="rounded-full bg-linear-to-r from-crimson via-scarlet to-rose-700 px-7 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-white shadow-[0_0_26px_rgba(225,29,72,0.5)] hover:shadow-[0_0_36px_rgba(225,29,72,0.75)] transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    Request Private Room
+                    {busy ? "Creating request..." : paymentMethod === "bitcoin" ? "Create Bitcoin Payment" : "Continue to Payment"}
                   </button>
                 </div>
               </form>

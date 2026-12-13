@@ -18,6 +18,12 @@ function digestMatches(actual: string, expected: string) {
   return actualBytes.length === expectedBytes.length && timingSafeEqual(actualBytes, expectedBytes);
 }
 
+function secretMatches(actual: string, expected: string) {
+  const actualBytes = Buffer.from(actual);
+  const expectedBytes = Buffer.from(expected);
+  return actualBytes.length === expectedBytes.length && timingSafeEqual(actualBytes, expectedBytes);
+}
+
 async function readFields(request: Request) {
   const contentType = request.headers.get("content-type") ?? "";
   if (contentType.includes("application/json")) {
@@ -41,8 +47,12 @@ export async function POST(request: Request) {
     const accountNumber = process.env.CCBILL_CLIENT_ACCNUM;
     const expectedSubaccount = process.env.CCBILL_CLIENT_SUBACC;
     const encryptionKey = process.env.CCBILL_ENCRYPTION_KEY;
-    if (!accountNumber || !expectedSubaccount || !encryptionKey) {
+    const webhookSecret = process.env.CCBILL_WEBHOOK_SECRET;
+    if (!accountNumber || !expectedSubaccount || !encryptionKey || !webhookSecret) {
       return NextResponse.json({ error: "CCBill webhook is not configured on the server." }, { status: 503 });
+    }
+    if (!secretMatches(url.searchParams.get("secret") ?? "", webhookSecret)) {
+      return NextResponse.json({ error: "CCBill webhook authentication failed." }, { status: 401 });
     }
     if (
       url.searchParams.get("clientAccnum") !== accountNumber ||

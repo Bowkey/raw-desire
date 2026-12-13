@@ -490,16 +490,17 @@ function MuseCard({
 }
 
 function BookingRow({ booking }: { booking: BookingRecord }) {
-  const createdAt = new Date(booking.createdAt);
-  const dateLabel = Number.isNaN(createdAt.getTime())
-    ? "Date pending"
-    : createdAt.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-
   return (
     <article className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border silk-border bg-obsidian/55 p-4">
       <div>
         <p className="font-serif text-xl text-blush">{booking.museName}</p>
-        <p className="mt-1 text-xs text-muted-rose">{dateLabel} · {booking.durationMinutes} min · {booking.slot}</p>
+        <p className="mt-1 text-xs text-muted-rose">
+          Meeting: {booking.meetingDate || "Date pending"} · {booking.bookingType === "overnight" ? "Overnight" : `${booking.durationMinutes} min`} · {booking.slot}
+        </p>
+        <p className="mt-1 text-[11px] text-muted-rose">
+          Payment: {booking.paymentMethod || "—"} · {booking.paymentStatus || "—"}
+          {booking.paymentMethod === "bitcoin" && booking.bitcoinTxId ? ` · TXID ${booking.bitcoinTxId}` : ""}
+        </p>
       </div>
       <div className="text-right">
         <p className="text-sm text-champagne">${booking.estimatedTotal} USD</p>

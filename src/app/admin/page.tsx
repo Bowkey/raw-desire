@@ -290,15 +290,50 @@ export default function AdminPage() {
     event.preventDefault();
     if (!admin) return;
     setError("");
+    setNotice("");
     try {
+      let nextQrUrl = bitcoinQrUrl;
+      if (bitcoinQrFile) {
+        if (!bitcoinQrFile.type.startsWith("image/")) {
+          throw new Error("The Bitcoin QR upload must be an image.");
+        }
+        if (bitcoinQrFile.size > 10 * 1024 * 1024) {
+          throw new Error("The Bitcoin QR image must be 10 MB or smaller.");
+        }
+        const [upload] = await uploadMedia([bitcoinQrFile], "bitcoin-qr");
+        if (upload.type !== "image") throw new Error("The Bitcoin QR upload must be an image.");
+        nextQrUrl = upload.url;
+      }
       await setDocument("settings", "platform", {
         siteName: siteName.trim(),
         announcement: siteAnnouncement.trim(),
         maintenanceMode,
+        bitcoinAddress: bitcoinAddress.trim(),
+        bitcoinQrUrl: nextQrUrl,
       }, admin);
+      setBitcoinQrUrl(nextQrUrl);
+      setBitcoinQrFile(null);
       setNotice("Platform settings saved.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to save platform settings.");
+    }
+  }
+
+  async function reviewBitcoinPayment(booking: BookingRecord, approved: boolean) {
+    if (!admin) return;
+    setError("");
+    setNotice("");
+    try {
+      await setDocument("bookings", booking.id, {
+        paymentStatus: approved ? "paid" : "rejected",
+        status: approved ? "requested" : "payment_rejected",
+        bitcoinVerifiedAt: new Date().toISOString(),
+        bitcoinVerifiedBy: admin.uid,
+      }, admin);
+      await refresh();
+      setNotice(approved ? "Bitcoin payment verified." : "Bitcoin payment rejected.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to update the Bitcoin payment.");
     }
   }
 
@@ -337,6 +372,7 @@ export default function AdminPage() {
                 <AdminField label="Caste"><input value={museForm.caste} onChange={(e) => setMuseForm({ ...museForm, caste: e.target.value })} className={inputStyle} /></AdminField>
                 <AdminField label="Nationality"><input value={museForm.nationality} onChange={(e) => setMuseForm({ ...museForm, nationality: e.target.value })} className={inputStyle} /></AdminField>
                 <AdminField label="Booking price"><input min="0" type="number" value={museForm.bookingPrice} onChange={(e) => setMuseForm({ ...museForm, bookingPrice: e.target.value })} className={inputStyle} /></AdminField>
+                <AdminField label="Overnight price (USD)"><input min="1" step="0.01" type="number" value={museForm.overnightPrice} onChange={(e) => setMuseForm({ ...museForm, overnightPrice: e.target.value })} className={inputStyle} /></AdminField>
                 <AdminField label="Hourly rate"><input min="0" type="number" value={museForm.hourlyRate} onChange={(e) => setMuseForm({ ...museForm, hourlyRate: e.target.value })} className={inputStyle} /></AdminField>
                 <AdminField label="Rating (0–5)"><input min="0" max="5" step="0.01" type="number" value={museForm.rating} onChange={(e) => setMuseForm({ ...museForm, rating: e.target.value })} className={inputStyle} /></AdminField>
                 <AdminField label="Theme"><select value={museForm.theme} onChange={(e) => setMuseForm({ ...museForm, theme: e.target.value })} className={inputStyle}><option value="">Select theme</option>{MUSE_THEMES.map((theme) => <option key={theme}>{theme}</option>)}</select></AdminField>
@@ -378,7 +414,13 @@ export default function AdminPage() {
                     const rating = Number(input?.value);
                     if (input?.value && rating >= 0 && rating <= 5) void updateMuse(muse.id, { rating });
                     else setError("Rating must be between 0 and 5.");
-                  }} className="rounded-full border silk-border px-3 py-2 text-xs">Save rating</button></div>
+                  }} className="rounded-full border silk-border px-3 py-2 text-xs hover:cursor-pointer">Save rating</button></div>
+                  <div className="mt-3 flex items-center gap-2"><label htmlFor={`overnight-${muse.id}`} className="text-xs text-muted-rose">Overnight USD</label><input aria-label={`Overnight price for ${muse.fullname}`} min="1" step="0.01" type="number" defaultValue={muse.overnightPrice ?? ""} id={`overnight-${muse.id}`} className={inputStyle + " w-28"} /><button onClick={() => {
+                    const input = document.getElementById(`overnight-${muse.id}`) as HTMLInputElement | null;
+                    const price = Number(input?.value);
+                    if (input?.value && Number.isFinite(price) && price >= 1) void updateMuse(muse.id, { overnightPrice: price });
+                    else setError("Overnight price must be at least $1.");
+                  }} className="rounded-full border silk-border px-3 py-2 text-xs hover:cursor-pointer">Save overnight</button></div>
                 </article>)}
                 {!muses.length && <p className="text-sm text-muted-rose">No muse profiles yet.</p>}
               </div>
@@ -394,6 +436,30 @@ export default function AdminPage() {
               <div className="mt-4 space-y-2">{announcements.map((announcement) => <div key={announcement.id} className="flex items-start justify-between gap-3 rounded-xl border silk-border p-3"><div><p className="text-sm text-blush">{announcement.title}</p><p className="text-xs text-muted-rose">{announcement.body}</p></div><button onClick={() => void updateAnnouncement(admin, announcement.id, !announcement.active, refresh, setError)} className="text-xs text-champagne">{announcement.active ? "Hide" : "Show"}</button></div>)}</div>
             </section>
           </section>
+        </section>
+
+        <section className="mt-8 rounded-3xl border silk-border glass-boudoir p-6">
+          <h2 className="font-serif text-3xl">Booking and payment review <span className="font-sans text-sm text-muted-rose">({bookings.length})</span></h2>
+          <div className="mt-4 space-y-3">
+            {bookings.map((booking) => <article key={booking.id} className="rounded-2xl border silk-border bg-obsidian/50 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <p className="font-medium text-blush">{booking.museName} · {booking.bookingType === "overnight" ? "Overnight" : `${booking.durationMinutes} min session`}</p>
+                  <p className="mt-1 text-xs text-muted-rose">Meeting: {booking.meetingDate} at {booking.slot} · ${booking.estimatedTotal} USD · {booking.paymentMethod} / {booking.paymentStatus}</p>
+                  <p className="mt-1 text-[11px] text-muted-rose">Client: {booking.clientUid} · Ref: {booking.id}</p>
+                  {booking.paymentMethod === "bitcoin" && <>
+                    <p className="mt-2 break-all text-xs text-champagne">BTC amount: {booking.bitcoinAmount ?? "—"} · TXID: {booking.bitcoinTxId ?? "Not submitted"}</p>
+                    <p className="mt-1 text-[11px] text-muted-rose">Quoted {booking.bitcoinQuotedAt ? new Date(booking.bitcoinQuotedAt).toLocaleString() : "—"} at ${booking.bitcoinUsdRate?.toLocaleString() ?? "—"} USD/BTC</p>
+                  </>}
+                </div>
+                {booking.paymentMethod === "bitcoin" && booking.paymentStatus === "verification_pending" && <div className="flex gap-2">
+                  <button onClick={() => void reviewBitcoinPayment(booking, true)} className="rounded-full border border-champagne/40 px-4 py-2 text-xs text-champagne">Verify payment</button>
+                  <button onClick={() => void reviewBitcoinPayment(booking, false)} className="rounded-full border border-scarlet/40 px-4 py-2 text-xs text-blush">Reject</button>
+                </div>}
+              </div>
+            </article>)}
+            {!bookings.length && <p className="text-sm text-muted-rose">No bookings have been submitted.</p>}
+          </div>
         </section>
 
         <section className="mt-8 grid gap-8 xl:grid-cols-2">
@@ -418,6 +484,15 @@ export default function AdminPage() {
             <div className="mt-4 space-y-4">
               <AdminField label="Platform name"><input value={siteName} onChange={(e) => setSiteName(e.target.value)} className={inputStyle} /></AdminField>
               <AdminField label="Landing page announcement"><textarea rows={3} value={siteAnnouncement} onChange={(e) => setSiteAnnouncement(e.target.value)} className={inputStyle} /></AdminField>
+              <AdminField label="Bitcoin payment address"><input value={bitcoinAddress} onChange={(e) => setBitcoinAddress(e.target.value)} placeholder="BTC wallet address" className={inputStyle} /></AdminField>
+              <AdminField label="Bitcoin QR code image"><input type="file" accept="image/*" onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                setBitcoinQrFile(file);
+                if (file && file.size > 10 * 1024 * 1024) setError("The Bitcoin QR image must be 10 MB or smaller.");
+                else setError("");
+              }} className={inputStyle} /></AdminField>
+              {bitcoinQrFile && <p className="text-xs text-muted-rose">Selected: {bitcoinQrFile.name}</p>}
+              {bitcoinQrUrl && <a href={bitcoinQrUrl} target="_blank" rel="noreferrer" className="text-xs text-champagne underline">View current Bitcoin QR code</a>}
               <label className="flex items-center gap-3 text-sm text-muted-rose"><input type="checkbox" checked={maintenanceMode} onChange={(e) => setMaintenanceMode(e.target.checked)} /> Maintenance mode</label>
               <button className="rounded-full bg-linear-to-r from-crimson to-scarlet px-6 py-3 text-xs uppercase tracking-wider text-white">Save settings</button>
             </div>
