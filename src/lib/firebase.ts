@@ -30,6 +30,7 @@ export interface MuseRecord {
   caste?: string;
   nationality?: string;
   bookingPrice?: number;
+  overnightPrice?: number;
   profileImage?: string;
   rating?: number;
   hourlyRate?: number;
@@ -51,6 +52,19 @@ export interface BookingRecord {
   format: string;
   durationMinutes: number;
   estimatedTotal: number;
+  bookingType: "session" | "overnight";
+  meetingDate: string;
+  paymentMethod: "ccbill" | "bitcoin";
+  paymentStatus: string;
+  bitcoinTxId?: string;
+  bitcoinAddress?: string;
+  bitcoinQrUrl?: string;
+  bitcoinAmount?: string;
+  bitcoinUsdRate?: number;
+  bitcoinQuotedAt?: string;
+  bitcoinQuoteExpiresAt?: string;
+  ccbillSubscriptionId?: string;
+  ccbillTransactionId?: string;
   status: string;
   createdAt: string;
 }
@@ -429,6 +443,7 @@ export function mapMuseToModel(muse: MuseRecord) {
     sessionsCompleted: 0,
     baseRate30Min: muse.bookingPrice ?? 0,
     hourlyRate: muse.hourlyRate ?? 0,
+    overnightPrice: muse.overnightPrice,
     categories: categories as ("Live Tonight" | "Intimate Video" | "Velvet & Roleplay" | "GFE & Companionship" | "Dominant & Fetish")[],
     tags: muse.tags ?? [],
     languages: [],

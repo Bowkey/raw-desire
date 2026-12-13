@@ -27,6 +27,7 @@ export interface ModelProfile {
   sessionsCompleted: number;
   baseRate30Min: number;
   hourlyRate: number;
+  overnightPrice?: number;
   categories: Exclude<SessionCategory, "All Muses">[];
   tags: string[];
   languages: string[];
