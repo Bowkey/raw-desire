@@ -29,6 +29,10 @@ interface BookingCreationResponse {
   error?: string;
 }
 
+interface BitcoinQuoteResponse extends Omit<CreatedBooking, "id"> {
+  error?: string;
+}
+
 interface BookingModalProps {
   model: ModelProfile | null;
   onClose: () => void;
@@ -39,6 +43,8 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
   const [formatId, setFormatId] = useState<string>(SESSION_FORMATS[0].id);
   const [durationMinutes, setDurationMinutes] = useState<number>(60);
   const [bookingType, setBookingType] = useState<"session" | "overnight">("session");
+  const [cardPaymentAvailable, setCardPaymentAvailable] = useState<boolean | null>(null);
+  const [paymentOptionsError, setPaymentOptionsError] = useState("");
   const [meetingDate, setMeetingDate] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"ccbill" | "bitcoin">("ccbill");
   const [selectedSlot, setSelectedSlot] = useState<string>(
@@ -49,8 +55,14 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
   const [createdBooking, setCreatedBooking] = useState<CreatedBooking | null>(null);
   const [bitcoinTxId, setBitcoinTxId] = useState("");
   const [bitcoinSubmitted, setBitcoinSubmitted] = useState(false);
+  const [bitcoinQuote, setBitcoinQuote] = useState<Omit<CreatedBooking, "id"> | null>(null);
+  const [bitcoinQuoteKey, setBitcoinQuoteKey] = useState("");
+  const [bitcoinQuoteError, setBitcoinQuoteError] = useState("");
+  const [bitcoinQuoteErrorKey, setBitcoinQuoteErrorKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [bookingError, setBookingError] = useState("");
+  const modelId = model?.id;
+  const bitcoinQuoteRequestKey = `${modelId ?? ""}:${bookingType}:${durationMinutes}:${formatId}`;
 
   useEffect(() => {
     if (!model) return;
@@ -61,6 +73,74 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [model, onClose]);
 
+  useEffect(() => {
+    let active = true;
+
+    async function checkPaymentOptions() {
+      try {
+        const response = await fetch("/api/payments/options");
+        const result = await response.json() as { cardPaymentAvailable?: boolean };
+        if (!response.ok || typeof result.cardPaymentAvailable !== "boolean") {
+          throw new Error("Unable to check card payment availability.");
+        }
+        if (!active) return;
+        setCardPaymentAvailable(result.cardPaymentAvailable);
+        if (!result.cardPaymentAvailable) setPaymentMethod("bitcoin");
+      } catch (error) {
+        if (!active) return;
+        setCardPaymentAvailable(false);
+        setPaymentOptionsError(error instanceof Error
+          ? `${error.message} Please use Bitcoin if it is available.`
+          : "Card payment availability could not be confirmed. Please use Bitcoin if it is available.");
+        setPaymentMethod("bitcoin");
+      }
+    }
+
+    void checkPaymentOptions();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!modelId || paymentMethod !== "bitcoin") return;
+    let active = true;
+
+    async function loadBitcoinQuote() {
+      try {
+        const user = await getSession();
+        if (!user || user.role !== "client" || user.status !== "active") {
+          throw new Error("Sign in with an active client account to view Bitcoin payment details.");
+        }
+        const response = await fetch("/api/payments/bitcoin/quote", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${user.idToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            museId: modelId,
+            bookingType,
+            format: formatId,
+            durationMinutes,
+          }),
+        });
+        const result = await response.json() as BitcoinQuoteResponse;
+        if (!response.ok || typeof result.estimatedTotal !== "number") {
+          throw new Error(result.error ?? "Unable to load Bitcoin payment details.");
+        }
+        if (!active) return;
+        setBitcoinQuote(result);
+        setBitcoinQuoteKey(bitcoinQuoteRequestKey);
+      } catch (error) {
+        if (!active) return;
+        setBitcoinQuoteError(error instanceof Error ? error.message : "Unable to load Bitcoin payment details.");
+        setBitcoinQuoteErrorKey(bitcoinQuoteRequestKey);
+      }
+    }
+
+    void loadBitcoinQuote();
+    return () => { active = false; };
+  }, [modelId, paymentMethod, bookingType, durationMinutes, formatId, bitcoinQuoteRequestKey]);
+
   if (!model) return null;
 
   const activeFormat =
@@ -69,6 +149,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
     DURATIONS.find((d) => d.minutes === durationMinutes) ?? DURATIONS[1];
 
   let estimatedTotal: number | null = null;
+  let pricingError = "";
   try {
     estimatedTotal = calculateBookingTotal(
       { bookingPrice: model.baseRate30Min, overnightPrice: model.overnightPrice },
@@ -78,8 +159,8 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
         format: activeFormat.id,
       },
     );
-  } catch {
-    estimatedTotal = null;
+  } catch (error) {
+    pricingError = error instanceof Error ? error.message : "Unable to calculate the booking price.";
   }
 
   const handleConfirm = async (e: React.FormEvent) => {
@@ -532,13 +613,71 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                     ] as const).map(([method, label, detail]) => <button
                       key={method}
                       type="button"
+                      disabled={method === "ccbill" && cardPaymentAvailable !== true}
                       onClick={() => setPaymentMethod(method)}
-                      className={`rounded-xl border px-4 py-3 text-left transition-all ${paymentMethod === method ? "border-champagne bg-champagne/10" : "silk-border bg-obsidian/50"}`}
+                      className={`rounded-xl border px-4 py-3 text-left transition-all disabled:cursor-not-allowed disabled:opacity-50 ${paymentMethod === method ? "border-champagne bg-champagne/10" : "silk-border bg-obsidian/50"}`}
                     >
                       <span className="block text-sm text-blush">{label}</span>
-                      <span className="mt-1 block text-[11px] text-muted-rose">{detail}</span>
+                      <span className="mt-1 block text-[11px] text-muted-rose">
+                        {method === "ccbill"
+                          ? cardPaymentAvailable === null
+                            ? "Checking card availability..."
+                            : cardPaymentAvailable
+                              ? detail
+                              : "Card checkout is not configured"
+                          : detail}
+                      </span>
                     </button>)}
                   </div>
+                  {cardPaymentAvailable === false && (
+                    <p role="status" className="mt-2 text-xs text-champagne">
+                      {paymentOptionsError || "Card payment is not set up. Please use the Bitcoin method instead."}
+                    </p>
+                  )}
+                  {paymentMethod === "bitcoin" && (
+                    <div className="mt-3 rounded-2xl border silk-border bg-obsidian/60 p-4 text-left">
+                      <p className="text-xs leading-relaxed text-muted-rose">
+                        Use your own Bitcoin wallet to send payment. The exact amount is converted from the booking price using a live BTC/USD quote.
+                      </p>
+                      {bitcoinQuoteKey === bitcoinQuoteRequestKey && bitcoinQuote ? (
+                        <div className="mt-4 space-y-3">
+                          {bitcoinQuote.bitcoinQrUrl && <Image
+                            src={bitcoinQuote.bitcoinQrUrl}
+                            alt="Bitcoin payment QR code"
+                            width={220}
+                            height={220}
+                            unoptimized
+                            className="mx-auto rounded-lg"
+                          />}
+                          {!bitcoinQuote.bitcoinQrUrl && (
+                            <p className="text-xs text-muted-rose">
+                              A QR code has not been added yet. Copy the wallet address below to pay.
+                            </p>
+                          )}
+                          <div>
+                            <p className="text-[11px] uppercase tracking-wider text-muted-rose">Amount due</p>
+                            <p className="font-serif text-xl text-champagne">${bitcoinQuote.estimatedTotal} USD</p>
+                            <p className="font-mono text-lg text-blush">{bitcoinQuote.bitcoinAmount} BTC</p>
+                            <p className="text-[11px] text-muted-rose">
+                              Quote: ${bitcoinQuote.bitcoinUsdRate?.toLocaleString()} USD/BTC · {bitcoinQuote.bitcoinQuotedAt ? new Date(bitcoinQuote.bitcoinQuotedAt).toLocaleString() : ""}
+                            </p>
+                          </div>
+                          <p className="break-all rounded-lg bg-black/30 p-3 font-mono text-xs text-blush">{bitcoinQuote.bitcoinAddress}</p>
+                          <p className="text-[11px] leading-relaxed text-muted-rose">
+                            Preview only. Create the booking request before sending; the final payment instructions and quote will be shown next.
+                          </p>
+                          {bitcoinQuote.bitcoinAddress && bitcoinQuote.bitcoinAmount && <a
+                            href={`bitcoin:${bitcoinQuote.bitcoinAddress}?amount=${bitcoinQuote.bitcoinAmount}`}
+                            className="inline-block text-xs text-champagne underline"
+                          >Open in a Bitcoin wallet</a>}
+                        </div>
+                      ) : bitcoinQuoteErrorKey === bitcoinQuoteRequestKey ? (
+                        <p role="alert" className="mt-3 text-xs text-blush">{bitcoinQuoteError}</p>
+                      ) : (
+                        <p role="status" className="mt-3 text-xs text-muted-rose">Loading Bitcoin address, QR code, and live quote...</p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Checkout Summary */}
@@ -547,6 +686,8 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                     <div className="text-[11px] uppercase tracking-wider text-muted-rose">
                       {bookingType === "overnight" ? "Overnight total" : "Session total"}
                     </div>
+                    {pricingError && <p role="alert" className="mt-1 max-w-xs text-xs text-scarlet">{pricingError}</p>}
+                    {!meetingDate && <p className="mt-1 text-xs text-muted-rose">Choose a meeting date to enable checkout.</p>}
                     <div className="flex items-baseline gap-2">
                       <span className="font-serif text-3xl text-champagne">
                         {estimatedTotal === null ? "—" : `$${estimatedTotal}`}
@@ -559,7 +700,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
 
                   <button
                     type="submit"
-                    disabled={busy || estimatedTotal === null || !meetingDate}
+                    disabled={busy || estimatedTotal === null || !meetingDate || (paymentMethod === "ccbill" && cardPaymentAvailable !== true)}
                     className="rounded-full bg-linear-to-r from-crimson via-scarlet to-rose-700 px-7 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-white shadow-[0_0_26px_rgba(225,29,72,0.5)] hover:shadow-[0_0_36px_rgba(225,29,72,0.75)] transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {busy ? "Creating request..." : paymentMethod === "bitcoin" ? "Create Bitcoin Payment" : "Continue to Payment"}

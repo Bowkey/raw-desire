@@ -26,22 +26,30 @@ export async function POST(request: Request) {
     const idToken = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? null;
     const client = await requireActiveClient(idToken);
     const body = await request.json() as CreateBookingBody;
-    const parsedMeetingDate = typeof body.meetingDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.meetingDate)
-      ? new Date(`${body.meetingDate}T00:00:00.000Z`)
-      : null;
 
+    if (typeof body.museId !== "string" || !body.museId.trim()) {
+      return NextResponse.json({ error: "Select a muse before continuing." }, { status: 400 });
+    }
+    if (!["session", "overnight"].includes(body.bookingType ?? "")) {
+      return NextResponse.json({ error: "Choose a valid booking type." }, { status: 400 });
+    }
+    if (!["ccbill", "bitcoin"].includes(body.paymentMethod ?? "")) {
+      return NextResponse.json({ error: "Choose a valid payment method." }, { status: 400 });
+    }
+
+    const meetingDate = body.meetingDate;
+    if (typeof meetingDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(meetingDate)) {
+      return NextResponse.json({ error: "Choose a valid meeting date." }, { status: 400 });
+    }
+    const parsedMeetingDate = new Date(`${meetingDate}T00:00:00.000Z`);
     if (
-      typeof body.museId !== "string" ||
-      !body.museId ||
-      !["session", "overnight"].includes(body.bookingType ?? "") ||
-      !["ccbill", "bitcoin"].includes(body.paymentMethod ?? "") ||
-      typeof body.meetingDate !== "string" ||
-      !parsedMeetingDate ||
       Number.isNaN(parsedMeetingDate.getTime()) ||
-      parsedMeetingDate.toISOString().slice(0, 10) !== body.meetingDate ||
-      body.meetingDate < new Date().toISOString().slice(0, 10)
+      parsedMeetingDate.toISOString().slice(0, 10) !== meetingDate
     ) {
-      return NextResponse.json({ error: "Choose a valid muse, booking type, payment method, and future meeting date." }, { status: 400 });
+      return NextResponse.json({ error: "Choose a valid meeting date." }, { status: 400 });
+    }
+    if (meetingDate < new Date().toISOString().slice(0, 10)) {
+      return NextResponse.json({ error: "Choose a meeting date that is today or later." }, { status: 400 });
     }
 
     const muse = await getFirestoreRecord("muses", body.museId, client.idToken);

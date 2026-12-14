@@ -233,11 +233,34 @@ export default function AdminPage() {
   async function updateMuse(id: string, changes: Record<string, unknown>) {
     if (!admin) return;
     setError("");
+    setNotice("");
     try {
       await setDocument("muses", id, changes, admin);
       await refresh();
+      if ("published" in changes) {
+        setNotice(changes.published ? "Muse published." : "Muse unpublished.");
+      } else if ("rating" in changes) {
+        setNotice("Muse rating saved.");
+      } else if ("overnightPrice" in changes) {
+        setNotice("Overnight price saved.");
+      } else {
+        setNotice("Muse updated.");
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to update muse.");
+    }
+  }
+
+  async function deleteMuse(muse: MuseRecord) {
+    if (!admin || !window.confirm(`Delete the muse profile for ${muse.fullname}? This action cannot be undone.`)) return;
+    setError("");
+    setNotice("");
+    try {
+      await deleteDocument("muses", muse.id, admin);
+      await refresh();
+      setNotice("Muse deleted.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to delete muse.");
     }
   }
 
@@ -265,6 +288,7 @@ export default function AdminPage() {
   async function updateClient(client: ManagedUser, changes: Record<string, unknown>) {
     if (!admin) return;
     setError("");
+    setNotice("");
     try {
       if (changes.delete === true) {
         const response = await fetch("/api/admin/delete-user", {
@@ -281,6 +305,7 @@ export default function AdminPage() {
         await setDocument("users", client.uid, changes, admin);
       }
       await refresh();
+      setNotice(changes.delete === true ? "Client account deleted." : "Client account updated.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to update client.");
     }
@@ -356,7 +381,7 @@ export default function AdminPage() {
           <p className="text-[11px] uppercase tracking-[0.22em] text-champagne">Control room</p>
           <h1 className="mt-1 font-serif text-4xl sm:text-5xl">Platform administration</h1>
           {error && <p role="alert" className="mt-5 rounded-xl border border-scarlet/40 bg-crimson/20 p-3 text-sm">{error}</p>}
-          {notice && <p role="status" className="mt-5 rounded-xl border border-champagne/30 bg-champagne/10 p-3 text-sm text-champagne">{notice}</p>}
+          {notice && <p role="status" aria-live="polite" className="fixed right-4 top-4 z-50 max-w-md rounded-xl border border-champagne/40 bg-obsidian/95 p-4 text-sm text-champagne shadow-lg backdrop-blur">{notice}</p>}
         </div>
 
         <section className="mt-8 grid gap-8 xl:grid-cols-2">
@@ -406,7 +431,7 @@ export default function AdminPage() {
                     <div><h3 className="font-serif text-xl">{muse.fullname}</h3><p className="text-xs text-muted-rose">{muse.gender || "Gender not set"} · {muse.published ? "Published" : "Unpublished"} · ★ {muse.rating ?? "—"}</p></div>
                     <div className="flex flex-wrap gap-2">
                       <button onClick={() => void updateMuse(muse.id, { published: !muse.published })} className="rounded-full border silk-border px-3 py-1.5 text-xs text-champagne">{muse.published ? "Unpublish" : "Publish"}</button>
-                      <button onClick={() => void deleteDocument("muses", muse.id, admin).then(refresh).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Unable to delete muse."))} className="rounded-full border border-scarlet/40 px-3 py-1.5 text-xs text-blush">Delete</button>
+                      <button onClick={() => void deleteMuse(muse)} className="rounded-full border border-scarlet/40 px-3 py-1.5 text-xs text-blush">Delete</button>
                     </div>
                   </div>
                   <div className="mt-3 flex items-center gap-2"><label className="text-xs text-muted-rose">Rating</label><input aria-label={`Rating for ${muse.fullname}`} min="0" max="5" step="0.01" type="number" defaultValue={muse.rating ?? ""} id={`rating-${muse.id}`} className={inputStyle + " w-24"} /><button onClick={() => {
@@ -433,7 +458,7 @@ export default function AdminPage() {
                 <textarea required rows={2} value={announcementBody} onChange={(e) => setAnnouncementBody(e.target.value)} placeholder="Message for the platform" className={inputStyle} />
                 <button className="rounded-full border border-champagne/40 px-5 py-2 text-xs uppercase tracking-wider text-champagne">Publish announcement</button>
               </form>
-              <div className="mt-4 space-y-2">{announcements.map((announcement) => <div key={announcement.id} className="flex items-start justify-between gap-3 rounded-xl border silk-border p-3"><div><p className="text-sm text-blush">{announcement.title}</p><p className="text-xs text-muted-rose">{announcement.body}</p></div><button onClick={() => void updateAnnouncement(admin, announcement.id, !announcement.active, refresh, setError)} className="text-xs text-champagne">{announcement.active ? "Hide" : "Show"}</button></div>)}</div>
+              <div className="mt-4 space-y-2">{announcements.map((announcement) => <div key={announcement.id} className="flex items-start justify-between gap-3 rounded-xl border silk-border p-3"><div><p className="text-sm text-blush">{announcement.title}</p><p className="text-xs text-muted-rose">{announcement.body}</p></div><button onClick={() => void updateAnnouncement(admin, announcement.id, !announcement.active, refresh, setError, setNotice)} className="text-xs text-champagne">{announcement.active ? "Hide" : "Show"}</button></div>)}</div>
             </section>
           </section>
         </section>
@@ -513,10 +538,13 @@ function OptionPicker({ label, options, values, onChange }: { label: string; opt
   return <fieldset><legend className="text-xs uppercase tracking-wider text-muted-rose">{label}</legend><div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">{options.map((option) => <label key={option} className="flex items-center gap-1.5 text-xs text-blush"><input type="checkbox" checked={values.includes(option)} onChange={(event) => onChange(event.target.checked ? [...values, option] : values.filter((item) => item !== option))} />{option}</label>)}</div></fieldset>;
 }
 
-async function updateAnnouncement(user: AppUser, id: string, active: boolean, refresh: () => Promise<void>, setError: (message: string) => void) {
+async function updateAnnouncement(user: AppUser, id: string, active: boolean, refresh: () => Promise<void>, setError: (message: string) => void, setNotice: (message: string) => void) {
+  setError("");
+  setNotice("");
   try {
     await setDocument("announcements", id, { active }, user);
     await refresh();
+    setNotice(active ? "Announcement shown." : "Announcement hidden.");
   } catch (caught) {
     setError(caught instanceof Error ? caught.message : "Unable to update announcement.");
   }

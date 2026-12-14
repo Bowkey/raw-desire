@@ -69,6 +69,12 @@ export function Navbar({ liveCount, onQuickBook }: NavbarProps) {
               </span>
               {liveCount} Live Now
             </a>
+            <a
+              href="/auth"
+              className="rounded-full border silk-border px-4 py-2 text-xs font-medium text-blush transition-colors hover:border-champagne/40 hover:text-champagne"
+            >
+              Sign in
+            </a>
             <button
               type="button"
               onClick={onQuickBook}
@@ -118,6 +124,13 @@ export function Navbar({ liveCount, onQuickBook }: NavbarProps) {
               className="py-1.5 hover:text-champagne"
             >
               Obsidian VIP Pass
+            </a>
+            <a
+              href="/auth"
+              onClick={() => setMobileOpen(false)}
+              className="py-1.5 hover:text-champagne"
+            >
+              Sign in
             </a>
             <button
               type="button"

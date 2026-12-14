@@ -44,9 +44,12 @@ stores profile metadata and media URLs.
    CCBill's dynamic-pricing digest, and the charged USD amount before marking a booking paid.
    Never put CCBill secrets in browser code.
 8. In Admin → Platform settings, set the Bitcoin address and optionally upload
-   its QR image. Bitcoin amounts use Coinbase's live BTC/USD spot quote; each
-   booking stores the quote and expiry time. Clients submit a transaction ID and
-   an administrator must verify it before the booking is confirmed.
+   its QR image. Selecting Bitcoin in the booking form shows the receiving
+   address, QR code, and a live BTC/USD amount preview. The final quote is
+   generated with the booking request. If CCBill checkout is not configured,
+   card payment is unavailable and clients are prompted to use Bitcoin. Clients
+   submit a transaction ID and an administrator must verify it before the
+   booking is confirmed.
 9. Start the app:
 
    ```sh
