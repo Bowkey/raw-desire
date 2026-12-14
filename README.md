@@ -60,15 +60,18 @@ stores profile metadata and media URLs.
 ## Roles and data
 
 - **Admin**: Creates and publishes muse profiles, sets ratings and platform
-  settings (including Bitcoin payment details), manages per-muse overnight
-  prices and client accounts, reviews Bitcoin payments, and publishes
-  announcements.
+  settings (including Bitcoin payment details and public support contacts),
+  manages per-muse overnight prices and client accounts, reviews Bitcoin
+  payments, and publishes announcements. Configured support email, Telegram,
+  and WhatsApp links appear in the public footer and client dashboard.
 - **Muse**: A reserved account role; muse profiles are created and controlled
   by administrators, not through public registration.
 - **Client**: Registers with email/password and must be at least 21. Clients can
   search published muses by name or caste, filter by gender, save favourites,
-  request session or overnight bookings for a desired date, pay through CCBill
-  or Bitcoin, and request account deletion. The client dashboard
+  request session or overnight bookings for a desired date (including an
+  overnight start time), provide a phone number or email and a hotel/meeting
+  address, pay through CCBill or Bitcoin, and request account deletion. The
+  client dashboard
   (`/dashboard`) has tabs for the roster, favourites, booking requests, and
   account settings. Selecting a muse opens their full profile and published
   photo/video gallery at `/muses/{id}`.

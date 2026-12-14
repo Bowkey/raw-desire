@@ -14,6 +14,7 @@ import { useAgeVerification } from "./AgeVerificationProvider";
 import { BookingModal } from "./BookingModal";
 import { ModelPortraitArt } from "./ModelPortraitArt";
 import { Navbar } from "./Navbar";
+import { SupportContactLinks, type SupportContactDetails } from "./SupportContactLinks";
 import {
   getDocument,
   getSession,
@@ -44,6 +45,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
   const [rosterError, setRosterError] = useState("");
   const [platformNotice, setPlatformNotice] = useState("");
   const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [supportContacts, setSupportContacts] = useState<SupportContactDetails>({});
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
@@ -51,13 +53,18 @@ export function LandingPage({ currentYear }: LandingPageProps) {
     Promise.all([
       queryPublishedMuses(null),
       queryActiveAnnouncements(null),
-      getDocument<{ announcement?: string; maintenanceMode?: boolean }>("settings", "platform", null),
+      getDocument<SupportContactDetails & { announcement?: string; maintenanceMode?: boolean }>("settings", "platform", null),
     ])
       .then(([publishedMuses, announcements, settings]) => {
         if (!active) return;
         setModels(publishedMuses.map(mapMuseToModel));
         setPlatformNotice(settings?.announcement || announcements[0]?.body || "");
         setMaintenanceMode(settings?.maintenanceMode ?? false);
+        setSupportContacts({
+          supportEmail: settings?.supportEmail,
+          supportTelegram: settings?.supportTelegram,
+          supportWhatsApp: settings?.supportWhatsApp,
+        });
       })
       .catch((error: unknown) => {
         if (active) setRosterError(error instanceof Error ? error.message : "Unable to load the muse roster.");
@@ -824,6 +831,13 @@ export function LandingPage({ currentYear }: LandingPageProps) {
               21+ Compliance Notice
             </button>
           </div>
+
+          {(supportContacts.supportEmail || supportContacts.supportTelegram || supportContacts.supportWhatsApp) && (
+            <div className="space-y-2">
+              <p className="text-xs uppercase tracking-wider text-champagne">Contact support</p>
+              <SupportContactLinks {...supportContacts} />
+            </div>
+          )}
 
           <div className="text-[11px] text-muted-rose/70">
             © {currentYear} RD Studio Holdings Ltd. All muses are

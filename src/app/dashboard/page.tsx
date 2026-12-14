@@ -7,6 +7,7 @@ import { COUNTRIES } from "@/data/countries";
 import { BookingModal } from "@/components/BookingModal";
 import {
   clearSession,
+  getDocument,
   getSession,
   mapMuseToModel,
   queryClientBookings,
@@ -18,6 +19,7 @@ import {
   type MuseRecord,
 } from "@/lib/firebase";
 import type { ModelProfile } from "@/data/models";
+import { SupportContactLinks, type SupportContactDetails } from "@/components/SupportContactLinks";
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -40,6 +42,9 @@ export default function DashboardPage() {
   const [bookingModel, setBookingModel] = useState<ModelProfile | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [supportContacts, setSupportContacts] = useState<SupportContactDetails>({});
+  const [supportContactsLoading, setSupportContactsLoading] = useState(true);
+  const [supportContactsError, setSupportContactsError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -69,6 +74,16 @@ export default function DashboardPage() {
           setUser(session);
           setMuses(publishedMuses);
           setBookings(clientBookings.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+        }
+        try {
+          const settings = await getDocument<SupportContactDetails>("settings", "platform", session);
+          if (active) setSupportContacts(settings ?? {});
+        } catch (caught) {
+          if (active) {
+            setSupportContactsError(caught instanceof Error ? caught.message : "Unable to load support contacts.");
+          }
+        } finally {
+          if (active) setSupportContactsLoading(false);
         }
       } catch (caught) {
         if (active) setError(caught instanceof Error ? caught.message : "Unable to load your dashboard.");
@@ -263,6 +278,7 @@ export default function DashboardPage() {
                     </button>
                   )}
                 </section>
+
               </div>
             </div>
           )}
@@ -401,6 +417,21 @@ export default function DashboardPage() {
             </section>
           )}
         </section>
+
+        <section className="mt-8 rounded-3xl border silk-border glass-boudoir p-6 sm:p-7">
+          <SectionHeading eyebrow="We're here to help" title="Contact support" />
+          {supportContactsLoading ? (
+            <p className="mt-4 text-sm text-muted-rose">Loading support contacts...</p>
+          ) : supportContactsError ? (
+            <p role="status" className="mt-4 text-sm text-muted-rose">{supportContactsError}</p>
+          ) : supportContacts.supportEmail || supportContacts.supportTelegram || supportContacts.supportWhatsApp ? (
+            <div className="mt-4">
+              <SupportContactLinks {...supportContacts} />
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-muted-rose">Support contact details are not available yet.</p>
+          )}
+        </section>
       </div>
     </main>
   );
@@ -497,6 +528,8 @@ function BookingRow({ booking }: { booking: BookingRecord }) {
         <p className="mt-1 text-xs text-muted-rose">
           Meeting: {booking.meetingDate || "Date pending"} · {booking.bookingType === "overnight" ? "Overnight" : `${booking.durationMinutes} min`} · {booking.slot}
         </p>
+        {(booking.contactPhone || booking.contactEmail) && <p className="mt-1 text-xs text-muted-rose">Contact: {[booking.contactPhone, booking.contactEmail].filter(Boolean).join(" · ")}</p>}
+        {booking.hotelAddress && <p className="mt-1 break-words text-xs text-muted-rose">Hotel / meeting address: {booking.hotelAddress}</p>}
         <p className="mt-1 text-[11px] text-muted-rose">
           Payment: {booking.paymentMethod || "—"} · {booking.paymentStatus || "—"}
           {booking.paymentMethod === "bitcoin" && booking.bitcoinTxId ? ` · TXID ${booking.bitcoinTxId}` : ""}

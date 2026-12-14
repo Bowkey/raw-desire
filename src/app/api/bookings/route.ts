@@ -18,6 +18,9 @@ interface CreateBookingBody {
   durationMinutes?: number;
   moodNotes?: string;
   alias?: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  hotelAddress?: string;
   paymentMethod?: "ccbill" | "bitcoin";
 }
 
@@ -52,6 +55,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Choose a meeting date that is today or later." }, { status: 400 });
     }
 
+    const contactPhone = typeof body.contactPhone === "string" ? body.contactPhone.trim() : "";
+    const contactEmail = typeof body.contactEmail === "string" ? body.contactEmail.trim() : "";
+    const hotelAddress = typeof body.hotelAddress === "string" ? body.hotelAddress.trim() : "";
+    if (!contactPhone && !contactEmail) {
+      return NextResponse.json({ error: "Provide a phone number or email address." }, { status: 400 });
+    }
+    if (contactPhone) {
+      const phoneDigits = contactPhone.replace(/\D/g, "").length;
+      if (!/^[+()\d.\-\s]+$/.test(contactPhone) || phoneDigits < 7 || phoneDigits > 15) {
+        return NextResponse.json({ error: "Enter a valid phone number." }, { status: 400 });
+      }
+    }
+    if (contactEmail && (
+      contactEmail.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)
+    )) {
+      return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
+    }
+    if (!hotelAddress || hotelAddress.length > 500) {
+      return NextResponse.json({ error: "Enter a hotel or meeting address up to 500 characters." }, { status: 400 });
+    }
+
     const muse = await getFirestoreRecord("muses", body.museId, client.idToken);
     if (!muse || muse.published !== true || typeof muse.fullname !== "string") {
       return NextResponse.json({ error: "This muse is not available for booking." }, { status: 404 });
@@ -63,6 +88,9 @@ export async function POST(request: Request) {
     const durationMinutes = bookingType === "overnight" ? 0 : body.durationMinutes;
     const slot = typeof body.slot === "string" ? body.slot.trim().slice(0, 80) : "";
     if (!slot) return NextResponse.json({ error: "Choose a meeting time." }, { status: 400 });
+    if (bookingType === "overnight" && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(slot)) {
+      return NextResponse.json({ error: "Choose a valid overnight start time." }, { status: 400 });
+    }
 
     let estimatedTotal: number;
     try {
@@ -92,6 +120,9 @@ export async function POST(request: Request) {
       durationMinutes,
       moodNotes: typeof body.moodNotes === "string" ? body.moodNotes.trim().slice(0, 500) : "",
       alias: typeof body.alias === "string" ? body.alias.trim().slice(0, 80) : "",
+      ...(contactPhone && { contactPhone }),
+      ...(contactEmail && { contactEmail }),
+      hotelAddress,
       estimatedTotal,
       bookingType,
       meetingDate: body.meetingDate,

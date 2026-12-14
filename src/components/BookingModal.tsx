@@ -43,6 +43,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
   const [formatId, setFormatId] = useState<string>(SESSION_FORMATS[0].id);
   const [durationMinutes, setDurationMinutes] = useState<number>(60);
   const [bookingType, setBookingType] = useState<"session" | "overnight">("session");
+  const [overnightTime, setOvernightTime] = useState("22:00");
   const [cardPaymentAvailable, setCardPaymentAvailable] = useState<boolean | null>(null);
   const [paymentOptionsError, setPaymentOptionsError] = useState("");
   const [meetingDate, setMeetingDate] = useState("");
@@ -52,6 +53,9 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
   );
   const [moodNotes, setMoodNotes] = useState<string>("");
   const [alias, setAlias] = useState<string>("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [hotelAddress, setHotelAddress] = useState("");
   const [createdBooking, setCreatedBooking] = useState<CreatedBooking | null>(null);
   const [bitcoinTxId, setBitcoinTxId] = useState("");
   const [bitcoinSubmitted, setBitcoinSubmitted] = useState(false);
@@ -166,6 +170,10 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
     setBookingError("");
+    if (!contactPhone.trim() && !contactEmail.trim()) {
+      setBookingError("Enter a phone number or email address so the muse can contact you.");
+      return;
+    }
     setBusy(true);
     try {
       const user = await getSession();
@@ -183,11 +191,14 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
         museId: model.id,
         bookingType,
         meetingDate,
-        slot: selectedSlot,
+        slot: bookingType === "overnight" ? overnightTime : selectedSlot,
         format: activeFormat.id,
         durationMinutes: activeDuration.minutes,
         moodNotes,
         alias,
+        contactPhone,
+        contactEmail,
+        hotelAddress,
         paymentMethod,
         }),
       });
@@ -344,7 +355,10 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                 </h4>
                 <p className="mt-3 text-sm text-muted-rose max-w-md mx-auto">
                   Meeting requested for <span className="text-blush font-medium">{meetingDate}</span> at{" "}
-                  <span className="text-blush font-medium">{selectedSlot}</span>.
+                  <span className="text-blush font-medium">{bookingType === "overnight" ? overnightTime : selectedSlot}</span>.
+                </p>
+                <p className="mx-auto mt-2 max-w-md text-xs text-muted-rose">
+                  Meeting location: {hotelAddress}. Contact: {contactPhone || "—"}{contactEmail ? ` · ${contactEmail}` : ""}.
                 </p>
 
                 <div className="mt-6 rounded-2xl border silk-border bg-obsidian/70 p-5 text-left space-y-2.5 max-w-md mx-auto w-full">
@@ -460,7 +474,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                       Private session
                     </button>
                     <button type="button" disabled={!model.overnightPrice || model.overnightPrice < 1} onClick={() => setBookingType("overnight")} className={`rounded-xl border px-4 py-3 text-left text-sm transition-all disabled:cursor-not-allowed disabled:opacity-40 ${bookingType === "overnight" ? "border-scarlet bg-crimson/20 text-blush" : "silk-border bg-obsidian/50 text-muted-rose"}`}>
-                      Overnight · {model.overnightPrice ? `$${model.overnightPrice} USD` : "Unavailable"}
+                      One  Night Stand· {model.overnightPrice ? `$${model.overnightPrice} USD` : "Unavailable"}
                     </button>
                   </div>
                 </div>
@@ -545,7 +559,21 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                     </div>
                   </div>}
 
-                  <div className={bookingType === "overnight" ? "sm:col-span-2" : ""}>
+                  {bookingType === "overnight" ? (
+                    <div className="sm:col-span-2">
+                      <label htmlFor="overnight-time" className="block text-xs uppercase tracking-wider text-muted-rose mb-2">
+                        Overnight start time ({model.timezone})
+                      </label>
+                      <input
+                        id="overnight-time"
+                        type="time"
+                        required
+                        value={overnightTime}
+                        onChange={(event) => setOvernightTime(event.target.value)}
+                        className="w-full rounded-xl border silk-border bg-obsidian/70 px-3.5 py-2.5 text-sm text-blush focus:border-champagne/60 focus:outline-none"
+                      />
+                    </div>
+                  ) : <div>
                     <label className="block text-xs uppercase tracking-wider text-muted-rose mb-2">
                       Private Slot ({model.timezone})
                     </label>
@@ -565,7 +593,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </div>}
                 </div>
 
                 {/* Discreet Alias & Fantasy Brief */}
@@ -599,6 +627,52 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                       value={moodNotes}
                       onChange={(e) => setMoodNotes(e.target.value)}
                       placeholder="Silk robe, dim red lighting..."
+                      className="w-full rounded-xl border silk-border bg-obsidian/70 px-3.5 py-2 text-sm text-blush placeholder:text-muted-rose/50 focus:border-champagne/60 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="client-phone" className="block text-xs uppercase tracking-wider text-muted-rose mb-1.5">
+                      Phone number <span className="normal-case tracking-normal">(or provide email)</span>
+                    </label>
+                    <input
+                      id="client-phone"
+                      type="tel"
+                      autoComplete="tel"
+                      value={contactPhone}
+                      onChange={(event) => setContactPhone(event.target.value)}
+                      placeholder="+1 555 123 4567"
+                      className="w-full rounded-xl border silk-border bg-obsidian/70 px-3.5 py-2 text-sm text-blush placeholder:text-muted-rose/50 focus:border-champagne/60 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="client-email" className="block text-xs uppercase tracking-wider text-muted-rose mb-1.5">
+                      Email address <span className="normal-case tracking-normal">(or provide phone)</span>
+                    </label>
+                    <input
+                      id="client-email"
+                      type="email"
+                      autoComplete="email"
+                      value={contactEmail}
+                      onChange={(event) => setContactEmail(event.target.value)}
+                      placeholder="you@example.com"
+                      className="w-full rounded-xl border silk-border bg-obsidian/70 px-3.5 py-2 text-sm text-blush placeholder:text-muted-rose/50 focus:border-champagne/60 focus:outline-none"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="hotel-address" className="block text-xs uppercase tracking-wider text-muted-rose mb-1.5">
+                      Hotel / meeting address
+                    </label>
+                    <textarea
+                      id="hotel-address"
+                      required
+                      maxLength={500}
+                      rows={2}
+                      value={hotelAddress}
+                      onChange={(event) => setHotelAddress(event.target.value)}
+                      placeholder="Hotel name and full address"
                       className="w-full rounded-xl border silk-border bg-obsidian/70 px-3.5 py-2 text-sm text-blush placeholder:text-muted-rose/50 focus:border-champagne/60 focus:outline-none"
                     />
                   </div>

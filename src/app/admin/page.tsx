@@ -83,6 +83,9 @@ export default function AdminPage() {
   const [announcementBody, setAnnouncementBody] = useState("");
   const [siteName, setSiteName] = useState("Raw Desire");
   const [siteAnnouncement, setSiteAnnouncement] = useState("");
+  const [supportEmail, setSupportEmail] = useState("");
+  const [supportTelegram, setSupportTelegram] = useState("");
+  const [supportWhatsApp, setSupportWhatsApp] = useState("");
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [bitcoinAddress, setBitcoinAddress] = useState("");
   const [bitcoinQrUrl, setBitcoinQrUrl] = useState("");
@@ -97,6 +100,9 @@ export default function AdminPage() {
       getDocument<{
         siteName?: string;
         announcement?: string;
+        supportEmail?: string;
+        supportTelegram?: string;
+        supportWhatsApp?: string;
         maintenanceMode?: boolean;
         bitcoinAddress?: string;
         bitcoinQrUrl?: string;
@@ -111,6 +117,9 @@ export default function AdminPage() {
     if (settings) {
       setSiteName(settings.siteName ?? "Raw Desire");
       setSiteAnnouncement(settings.announcement ?? "");
+      setSupportEmail(settings.supportEmail ?? "");
+      setSupportTelegram(settings.supportTelegram ?? "");
+      setSupportWhatsApp(settings.supportWhatsApp ?? "");
       setMaintenanceMode(settings.maintenanceMode ?? false);
       setBitcoinAddress(settings.bitcoinAddress ?? "");
       setBitcoinQrUrl(settings.bitcoinQrUrl ?? "");
@@ -332,6 +341,9 @@ export default function AdminPage() {
       await setDocument("settings", "platform", {
         siteName: siteName.trim(),
         announcement: siteAnnouncement.trim(),
+        supportEmail: supportEmail.trim(),
+        supportTelegram: supportTelegram.trim(),
+        supportWhatsApp: supportWhatsApp.trim(),
         maintenanceMode,
         bitcoinAddress: bitcoinAddress.trim(),
         bitcoinQrUrl: nextQrUrl,
@@ -471,6 +483,8 @@ export default function AdminPage() {
                 <div>
                   <p className="font-medium text-blush">{booking.museName} · {booking.bookingType === "overnight" ? "Overnight" : `${booking.durationMinutes} min session`}</p>
                   <p className="mt-1 text-xs text-muted-rose">Meeting: {booking.meetingDate} at {booking.slot} · ${booking.estimatedTotal} USD · {booking.paymentMethod} / {booking.paymentStatus}</p>
+                  {(booking.contactPhone || booking.contactEmail) && <p className="mt-1 text-xs text-muted-rose">Client contact: {[booking.contactPhone, booking.contactEmail].filter(Boolean).join(" · ")}</p>}
+                  {booking.hotelAddress && <p className="mt-1 break-words text-xs text-muted-rose">Hotel / meeting address: {booking.hotelAddress}</p>}
                   <p className="mt-1 text-[11px] text-muted-rose">Client: {booking.clientUid} · Ref: {booking.id}</p>
                   {booking.paymentMethod === "bitcoin" && <>
                     <p className="mt-2 break-all text-xs text-champagne">BTC amount: {booking.bitcoinAmount ?? "—"} · TXID: {booking.bitcoinTxId ?? "Not submitted"}</p>
@@ -509,6 +523,9 @@ export default function AdminPage() {
             <div className="mt-4 space-y-4">
               <AdminField label="Platform name"><input value={siteName} onChange={(e) => setSiteName(e.target.value)} className={inputStyle} /></AdminField>
               <AdminField label="Landing page announcement"><textarea rows={3} value={siteAnnouncement} onChange={(e) => setSiteAnnouncement(e.target.value)} className={inputStyle} /></AdminField>
+              <AdminField label="Support email"><input type="email" autoComplete="email" value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} placeholder="support@example.com" className={inputStyle} /></AdminField>
+              <AdminField label="Support Telegram username or link"><input value={supportTelegram} onChange={(e) => setSupportTelegram(e.target.value)} placeholder="@username or https://t.me/username" className={inputStyle} /></AdminField>
+              <AdminField label="Support WhatsApp number (include country code)"><input type="tel" autoComplete="tel" value={supportWhatsApp} onChange={(e) => setSupportWhatsApp(e.target.value)} placeholder="+1 555 123 4567" className={inputStyle} /></AdminField>
               <AdminField label="Bitcoin payment address"><input value={bitcoinAddress} onChange={(e) => setBitcoinAddress(e.target.value)} placeholder="BTC wallet address" className={inputStyle} /></AdminField>
               <AdminField label="Bitcoin QR code image"><input type="file" accept="image/*" onChange={(event) => {
                 const file = event.target.files?.[0] ?? null;

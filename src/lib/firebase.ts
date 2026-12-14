@@ -54,6 +54,9 @@ export interface BookingRecord {
   estimatedTotal: number;
   bookingType: "session" | "overnight";
   meetingDate: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  hotelAddress?: string;
   paymentMethod: "ccbill" | "bitcoin";
   paymentStatus: string;
   bitcoinTxId?: string;
