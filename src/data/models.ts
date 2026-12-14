@@ -69,7 +69,7 @@ export const MODELS: ModelProfile[] = [
     languages: ["English", "French"],
     bio: "Former editorial muse specializing in unhurried, deeply personal 1-on-1 sessions. Expect warm eye contact, velvet aesthetics, and bespoke wardrobe curation.",
     signatureMood: "Red silk, dim amber lighting & slow jazz",
-    boundaries: "21+ verified guests only. Respectful, consensual pacing at all times.",
+    boundaries: "Clients must be 21+. Respectful, consensual boundaries at all times.",
     theme: "crimson-silk",
     slots: ["Now (Instant Room)", "22:30", "23:45", "01:00"],
   },
@@ -188,20 +188,20 @@ export const MODELS: ModelProfile[] = [
 export const SESSION_FORMATS = [
   {
     id: "encrypted-video",
-    label: "Encrypted 1-on-1 Video",
-    subtitle: "4K zero-trace private room",
+    label: "One-on-one Session",
+    subtitle: "Choose an available appointment format",
     surcharge: 0,
   },
   {
     id: "binaural-audio",
-    label: "Whisper & Audio Sanctuary",
-    subtitle: "Eyes-closed intimate audio session",
+    label: "Audio Session Request",
+    subtitle: "Request an audio format if available",
     surcharge: -35,
   },
   {
     id: "bespoke-fantasy",
-    label: "Bespoke Wardrobe & Scenario",
-    subtitle: "Tailored script, lighting & outfit",
+    label: "Bespoke Session Request",
+    subtitle: "Share preferences and boundaries",
     surcharge: 65,
   },
 ] as const;
@@ -216,18 +216,22 @@ export const DURATIONS = [
 export const FAQS = [
   {
     q: "How does billing appear on my bank or card statement?",
-    a: "All transactions are processed under a neutral corporate descriptor (“RD Studio Holdings Ltd”). Neither model names nor adult terminology ever appear on statements or receipts.",
+    a: "Card checkout is handled by CCBill. The statement descriptor is determined by CCBill and your card issuer, so Raw Desire cannot guarantee how it will appear. Bitcoin payments are public blockchain transactions.",
   },
   {
-    q: "Are private video and audio sessions ever recorded?",
-    a: "Never. Every session runs in an ephemeral, peer-encrypted room with dynamic watermarking against screen capture. Once your session ends, room keys are permanently destroyed.",
+    q: "What information is stored with a booking?",
+    a: "Your booking record includes the selected muse, meeting date and time, booking details, contact information and meeting address you provide, plus payment status and any submitted Bitcoin transaction ID. Administrators can access these details to manage bookings and payments.",
   },
   {
-    q: "How are models verified on Raw Desire?",
-    a: "Every muse completes multi-factor government ID verification, live biometric liveness checks, and explicit consent onboarding before appearing in our private roster.",
+    q: "How is the 21+ requirement checked?",
+    a: "New clients enter a date of birth that meets the 21+ requirement and confirm their age at the site notice. These are self-declarations, not independent identity or government-ID verification.",
   },
   {
-    q: "Can I request a specific outfit, mood, or roleplay scenario?",
-    a: "Yes. During booking you can add atmosphere cues, wardrobe preferences, and boundaries directly in your private brief. Your model reviews and confirms them prior to entering the room.",
+    q: "Can I ask for a refund?",
+    a: "Yes. Every client may submit a refund request any time before their scheduled meeting begins. Use the Request refund button in Dashboard → Bookings or contact support. An administrator reviews requests; submitting one does not automatically send funds.",
+  },
+  {
+    q: "Can I share preferences for a booking?",
+    a: "You can add notes in the booking form. Muses may review them and confirm what they are comfortable providing; a request is not guaranteed until agreed.",
   },
 ];

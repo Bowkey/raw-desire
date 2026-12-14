@@ -181,6 +181,11 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
         router.push("/auth");
         return;
       }
+      const bookingSlot = bookingType === "overnight" ? overnightTime : selectedSlot;
+      const slotTime = /(?:^|\s)([01]\d|2[0-3]):([0-5]\d)$/.exec(bookingSlot);
+      const meetingLocalTime = slotTime
+        ? new Date(`${meetingDate}T${slotTime[1]}:${slotTime[2]}:00`)
+        : null;
       const response = await fetch("/api/bookings", {
         method: "POST",
         headers: {
@@ -191,7 +196,10 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
         museId: model.id,
         bookingType,
         meetingDate,
-        slot: bookingType === "overnight" ? overnightTime : selectedSlot,
+        meetingTimezoneOffsetMinutes: meetingLocalTime && !Number.isNaN(meetingLocalTime.getTime())
+          ? meetingLocalTime.getTimezoneOffset()
+          : undefined,
+        slot: bookingSlot,
         format: activeFormat.id,
         durationMinutes: activeDuration.minutes,
         moodNotes,

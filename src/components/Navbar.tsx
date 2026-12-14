@@ -51,7 +51,7 @@ export function Navbar({ liveCount, onQuickBook }: NavbarProps) {
               Discretion
             </a>
             <a href="#vip" className="hover:text-champagne transition-colors">
-              VIP Pass
+              VIP Concierge
             </a>
             <a href="#faq" className="hover:text-champagne transition-colors">
               FAQ
@@ -123,7 +123,7 @@ export function Navbar({ liveCount, onQuickBook }: NavbarProps) {
               onClick={() => setMobileOpen(false)}
               className="py-1.5 hover:text-champagne"
             >
-              Obsidian VIP Pass
+              VIP Concierge
             </a>
             <a
               href="/auth"

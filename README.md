@@ -62,8 +62,11 @@ stores profile metadata and media URLs.
 - **Admin**: Creates and publishes muse profiles, sets ratings and platform
   settings (including Bitcoin payment details and public support contacts),
   manages per-muse overnight prices and client accounts, reviews Bitcoin
-  payments, and publishes announcements. Configured support email, Telegram,
-  and WhatsApp links appear in the public footer and client dashboard.
+  payments and refund requests, and publishes announcements. Refunds are
+  processed manually through the original payment provider or wallet; the
+  dashboard records request and review status but does not transfer funds.
+  Configured support email, Telegram, and WhatsApp links appear in the public
+  footer and client dashboard.
 - **Muse**: A reserved account role; muse profiles are created and controlled
   by administrators, not through public registration.
 - **Client**: Registers with email/password and must be at least 21. Clients can
@@ -71,10 +74,17 @@ stores profile metadata and media URLs.
   request session or overnight bookings for a desired date (including an
   overnight start time), provide a phone number or email and a hotel/meeting
   address, pay through CCBill or Bitcoin, and request account deletion. The
-  client dashboard
-  (`/dashboard`) has tabs for the roster, favourites, booking requests, and
-  account settings. Selecting a muse opens their full profile and published
-  photo/video gallery at `/muses/{id}`.
+  client dashboard (`/dashboard`) has a side menu for the roster, favourites,
+  booking requests, and account settings. Clients may request a refund before
+  the scheduled meeting begins. Selecting a muse opens their full profile and
+  published photo/video gallery at `/muses/{id}`.
+
+The public Privacy & Billing, VIP Concierge, Refund Policy, and 21+ Compliance
+sections describe the current booking and payment flow. Age confirmation is
+self-declared; the app does not perform government-ID verification. A refund
+request is timestamped for admin review and does not automatically cancel a
+booking or issue a payment. VIP Concierge is informational; no paid VIP
+subscription checkout is configured.
 
 Only published muses are visible to the public. The public roster is limited to
 six profiles; the “Load more” action directs visitors to registration. New muse

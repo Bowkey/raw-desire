@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { COUNTRIES } from "@/data/countries";
 import { BookingModal } from "@/components/BookingModal";
@@ -20,13 +20,14 @@ import {
 } from "@/lib/firebase";
 import type { ModelProfile } from "@/data/models";
 import { SupportContactLinks, type SupportContactDetails } from "@/components/SupportContactLinks";
+import { canRequestRefund } from "@/lib/refund-policy";
 
 const TABS = [
   { id: "overview", label: "Overview" },
-  { id: "discover", label: "Discover muses" },
+  { id: "discover", label: "Discover" },
   { id: "favorites", label: "Favourites" },
   { id: "bookings", label: "Bookings" },
-  { id: "profile", label: "My profile" },
+  { id: "profile", label: "Profile" },
 ] as const;
 
 type DashboardTab = (typeof TABS)[number]["id"];
@@ -39,12 +40,17 @@ export default function DashboardPage() {
   const [search, setSearch] = useState("");
   const [genderFilter, setGenderFilter] = useState("all");
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [bookingModel, setBookingModel] = useState<ModelProfile | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [supportContacts, setSupportContacts] = useState<SupportContactDetails>({});
   const [supportContactsLoading, setSupportContactsLoading] = useState(true);
   const [supportContactsError, setSupportContactsError] = useState("");
+  const [refundBusyId, setRefundBusyId] = useState<string | null>(null);
+  const [refundNotice, setRefundNotice] = useState("");
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const firstMenuItemRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -96,6 +102,21 @@ export default function DashboardPage() {
     return () => { active = false; };
   }, [router]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        menuButtonRef.current?.focus();
+        setMenuOpen(false);
+      }
+    }
+
+    firstMenuItemRef.current?.focus();
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [menuOpen]);
+
   const filteredMuses = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();
     return muses.filter((muse) => {
@@ -137,6 +158,36 @@ export default function DashboardPage() {
     });
   }
 
+  async function requestRefund(booking: BookingRecord) {
+    if (!user || !window.confirm("Send a refund request for this booking? This records your request but does not automatically cancel the booking or send funds.")) {
+      return;
+    }
+
+    setError("");
+    setRefundNotice("");
+    setRefundBusyId(booking.id);
+    try {
+      const response = await fetch(`/api/bookings/${encodeURIComponent(booking.id)}/refund-request`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${user.idToken}` },
+      });
+      const result = await response.json() as { refundStatus?: string; refundRequestedAt?: string; error?: string };
+      if (!response.ok || result.refundStatus !== "requested") {
+        throw new Error(result.error ?? "Unable to submit your refund request.");
+      }
+
+      const requestedAt = result.refundRequestedAt ?? new Date().toISOString();
+      setBookings((current) => current.map((item) => item.id === booking.id
+        ? { ...item, refundStatus: "requested", refundRequestedAt: requestedAt }
+        : item));
+      setRefundNotice("Your request was sent for admin review. Refunds are not sent automatically.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to submit your refund request.");
+    } finally {
+      setRefundBusyId(null);
+    }
+  }
+
   function signOut() {
     clearSession();
     router.replace("/");
@@ -158,80 +209,118 @@ export default function DashboardPage() {
         <header className="flex flex-wrap items-center justify-between gap-4 border-b silk-border pb-5">
           <div>
             <Link href="/" className="font-serif text-xl tracking-[0.18em] text-champagne">RAW DESIRE</Link>
-            <p className="mt-1 text-xs text-muted-rose">Your private lounge</p>
           </div>
           <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-muted-rose sm:inline">Welcome, {displayName}</span>
+            <span className="hidden text-sm text-muted-rose sm:inline">{displayName}</span>
+            <button
+              ref={menuButtonRef}
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-expanded={menuOpen}
+              aria-controls="dashboard-menu"
+              className="rounded-full border silk-border px-4 py-2 text-sm text-blush transition-colors hover:border-champagne/50"
+            >
+              Menu
+            </button>
             <button
               type="button"
               onClick={signOut}
-              className="rounded-full border silk-border px-4 py-2 text-xs uppercase tracking-wider text-muted-rose transition-colors hover:text-blush"
+              className="rounded-full border silk-border px-4 py-2 text-sm text-muted-rose transition-colors hover:text-blush"
             >
               Sign out
             </button>
           </div>
         </header>
 
-        <section className="mt-8 overflow-hidden rounded-3xl border silk-border glass-boudoir p-6 sm:p-9">
-          <p className="text-[11px] uppercase tracking-[0.24em] text-champagne">A more personal experience</p>
-          <div className="mt-3 flex flex-wrap items-end justify-between gap-5">
+        <section className="mt-8 overflow-hidden rounded-3xl border silk-border glass-boudoir p-6 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-5">
             <div>
-              <h1 className="font-serif text-4xl sm:text-5xl">Your lounge, {displayName}</h1>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-rose">
-                Discover verified muses, keep the profiles you love close, and manage your private session requests in one discreet place.
-              </p>
+              <h1 className="font-serif text-4xl sm:text-5xl">Welcome, {displayName}</h1>
             </div>
             <Link
               href="/#models"
-              className="rounded-full bg-linear-to-r from-crimson to-scarlet px-5 py-3 text-center text-xs font-semibold uppercase tracking-wider text-white"
+              className="rounded-full bg-linear-to-r from-crimson to-scarlet px-5 py-3 text-center text-sm font-semibold text-white"
             >
-              Explore the roster
+              Browse muses
             </Link>
           </div>
         </section>
 
-        <nav className="mt-7 overflow-x-auto border-b silk-border" aria-label="Dashboard sections">
-          <div className="flex min-w-max gap-1" role="tablist" aria-label="Dashboard navigation">
+        {menuOpen && (
+          <button
+            type="button"
+            aria-label="Close dashboard menu"
+            onClick={() => {
+              menuButtonRef.current?.focus();
+              setMenuOpen(false);
+            }}
+            className="fixed inset-0 z-40 bg-obsidian/75 backdrop-blur-sm"
+          />
+        )}
+        <aside
+          id="dashboard-menu"
+          aria-label="Dashboard menu"
+          aria-hidden={!menuOpen}
+          inert={!menuOpen}
+          className={`fixed inset-y-0 right-0 z-50 w-[min(22rem,88vw)] border-l silk-border bg-velvet p-6 shadow-2xl transition-[transform,visibility] duration-300 ease-out ${
+            menuOpen ? "visible translate-x-0" : "invisible translate-x-full"
+          }`}
+        >
+          <div className="flex items-center justify-between border-b silk-border pb-5">
+            <h2 className="font-serif text-2xl text-blush">Your account</h2>
+            <button
+              type="button"
+              onClick={() => {
+                menuButtonRef.current?.focus();
+                setMenuOpen(false);
+              }}
+              className="rounded-full border silk-border px-4 py-2 text-sm text-blush hover:border-champagne/50"
+            >
+              Close
+            </button>
+          </div>
+          <nav className="mt-5 flex flex-col gap-2" aria-label="Dashboard sections">
             {TABS.map((tab) => (
               <button
                 key={tab.id}
-                id={`dashboard-tab-${tab.id}`}
                 type="button"
-                role="tab"
-                aria-selected={activeTab === tab.id}
-                aria-controls="dashboard-panel"
-                onClick={() => setActiveTab(tab.id)}
-                className={`border-b-2 px-4 py-3 text-sm transition-colors ${
+                ref={tab.id === TABS[0].id ? firstMenuItemRef : undefined}
+                aria-current={activeTab === tab.id ? "page" : undefined}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  menuButtonRef.current?.focus();
+                  setMenuOpen(false);
+                }}
+                className={`flex items-center justify-between rounded-xl px-4 py-3 text-left text-base transition-colors ${
                   activeTab === tab.id
-                    ? "border-champagne text-champagne"
-                    : "border-transparent text-muted-rose hover:text-blush"
+                    ? "bg-champagne/10 text-champagne"
+                    : "text-muted-rose hover:bg-white/5 hover:text-blush"
                 }`}
               >
                 {tab.label}
                 {tab.id === "favorites" && (
-                  <span className="ml-2 rounded-full bg-champagne/10 px-2 py-0.5 text-[10px] text-champagne">
+                  <span className="ml-2 rounded-full bg-champagne/10 px-2 py-0.5 text-xs text-champagne">
                     {favoriteMuses.length}
                   </span>
                 )}
               </button>
             ))}
-          </div>
-        </nav>
+          </nav>
+        </aside>
 
         {error && <p role="alert" className="mt-5 rounded-xl border border-scarlet/40 bg-crimson/20 p-3 text-sm">{error}</p>}
 
         <section
           id="dashboard-panel"
-          role="tabpanel"
-          aria-labelledby={`dashboard-tab-${activeTab}`}
+          aria-label={`${TABS.find((tab) => tab.id === activeTab)?.label} section`}
           className="py-7"
         >
           {activeTab === "overview" && (
             <div className="space-y-7">
               <div className="grid gap-4 sm:grid-cols-3">
-                <StatCard label="Published muses" value={muses.length} detail="Ready to discover" />
-                <StatCard label="Your favourites" value={favoriteMuses.length} detail="Profiles you have saved" />
-                <StatCard label="Session requests" value={bookings.length} detail="Your booking history" />
+                <StatCard label="Published muses" value={muses.length} />
+                <StatCard label="Favourites" value={favoriteMuses.length} />
+                <StatCard label="Bookings" value={bookings.length} />
               </div>
               <div className="grid gap-6 lg:grid-cols-[1.25fr_0.75fr]">
                 <section className="rounded-3xl border silk-border glass-boudoir p-6 sm:p-7">
@@ -257,7 +346,7 @@ export default function DashboardPage() {
                     />
                   )}
                   {favoriteMuses.length > 2 && (
-                    <button type="button" onClick={() => setActiveTab("favorites")} className="mt-5 text-xs text-champagne hover:text-blush">
+                    <button type="button" onClick={() => setActiveTab("favorites")} className="mt-5 text-sm text-champagne hover:text-blush">
                       View all {favoriteMuses.length} favourites →
                     </button>
                   )}
@@ -273,7 +362,7 @@ export default function DashboardPage() {
                     )}
                   </div>
                   {bookings.length > 3 && (
-                    <button type="button" onClick={() => setActiveTab("bookings")} className="mt-5 text-xs text-champagne hover:text-blush">
+                    <button type="button" onClick={() => setActiveTab("bookings")} className="mt-5 text-sm text-champagne hover:text-blush">
                       View all requests →
                     </button>
                   )}
@@ -350,9 +439,23 @@ export default function DashboardPage() {
           {activeTab === "bookings" && (
             <section>
               <SectionHeading eyebrow="Your activity" title="Session requests" />
+              <p className="mt-3 text-sm text-muted-rose">
+                You can request a refund before your meeting begins.{" "}
+                <Link href="/#refunds" className="text-champagne underline underline-offset-4 hover:text-blush">
+                  Read the refund policy
+                </Link>
+              </p>
+              {refundNotice && <p role="status" className="mt-4 rounded-xl border border-champagne/30 bg-champagne/10 p-3 text-sm text-champagne">{refundNotice}</p>}
               {bookings.length ? (
                 <div className="mt-6 grid gap-3 lg:grid-cols-2">
-                  {bookings.map((booking) => <BookingRow key={booking.id} booking={booking} />)}
+                  {bookings.map((booking) => (
+                    <BookingRow
+                      key={booking.id}
+                      booking={booking}
+                      onRequestRefund={() => void requestRefund(booking)}
+                      refundBusy={refundBusyId === booking.id}
+                    />
+                  ))}
                 </div>
               ) : (
                 <EmptyState
@@ -405,11 +508,11 @@ export default function DashboardPage() {
                     type="button"
                     disabled={Boolean(user.deletionRequested)}
                     onClick={() => void updateProfile({ deletionRequested: true })}
-                    className="rounded-full border border-scarlet/40 px-5 py-2.5 text-xs uppercase tracking-wider text-blush transition-colors hover:bg-crimson/20 disabled:opacity-60"
+                    className="rounded-full border border-scarlet/40 px-5 py-2.5 text-sm text-blush transition-colors hover:bg-crimson/20 disabled:opacity-60"
                   >
                     {user.deletionRequested ? "Deletion request pending" : "Request account deletion"}
                   </button>
-                  <p className="mt-3 text-xs leading-relaxed text-muted-rose">
+                  <p className="mt-3 text-sm leading-relaxed text-muted-rose">
                     Your account will remain active until an administrator reviews your request.
                   </p>
                 </div>
@@ -419,7 +522,7 @@ export default function DashboardPage() {
         </section>
 
         <section className="mt-8 rounded-3xl border silk-border glass-boudoir p-6 sm:p-7">
-          <SectionHeading eyebrow="We're here to help" title="Contact support" />
+          <h2 className="font-serif text-2xl text-blush">Support</h2>
           {supportContactsLoading ? (
             <p className="mt-4 text-sm text-muted-rose">Loading support contacts...</p>
           ) : supportContactsError ? (
@@ -487,14 +590,14 @@ function MuseCard({
         }}
       >
         <div>
-          <p className="text-xs uppercase tracking-wider text-champagne">{muse.nationality || muse.caste || "Verified muse"}</p>
+          <p className="text-sm uppercase tracking-wider text-champagne">{muse.nationality || muse.caste || "Verified muse"}</p>
           <h3 className="font-serif text-3xl text-blush transition-colors group-hover:text-champagne">{muse.fullname}</h3>
-          <p className="mt-1 text-xs text-muted-rose">View full profile →</p>
+          <p className="mt-1 text-sm text-muted-rose">View profile →</p>
         </div>
       </Link>
       <div className="p-5">
         <p className="min-h-10 text-sm text-muted-rose">{muse.tagline || "Discover this muse's full profile."}</p>
-        <p className="mt-3 text-xs text-champagne">{muse.caste || "Muse"} · ★ {muse.rating ?? "New"}</p>
+        <p className="mt-3 text-sm text-champagne">{muse.caste || "Muse"} · ★ {muse.rating ?? "New"}</p>
         <div className="mt-4 flex items-center justify-between gap-3">
           <span className="font-serif text-xl text-champagne">
             {muse.bookingPrice ? `$${muse.bookingPrice}` : "Rate on request"}
@@ -503,7 +606,7 @@ function MuseCard({
             type="button"
             aria-pressed={isFavorite}
             onClick={onToggleFavorite}
-            className="rounded-full border silk-border px-3 py-2 text-xs text-blush transition-colors hover:border-champagne/50"
+            className="rounded-full border silk-border px-3 py-2 text-sm text-blush transition-colors hover:border-champagne/50"
           >
             {isFavorite ? "♥ Saved" : "♡ Favourite"}
           </button>
@@ -511,7 +614,7 @@ function MuseCard({
         <button
           type="button"
           onClick={onBook}
-          className="mt-4 w-full rounded-full bg-crimson px-4 py-2.5 text-center text-xs uppercase tracking-wider text-white transition-colors hover:bg-scarlet"
+          className="mt-4 w-full rounded-full bg-crimson px-4 py-2.5 text-center text-sm text-white transition-colors hover:bg-scarlet"
         >
           Request a booking
         </button>
@@ -520,37 +623,63 @@ function MuseCard({
   );
 }
 
-function BookingRow({ booking }: { booking: BookingRecord }) {
+function BookingRow({
+  booking,
+  onRequestRefund,
+  refundBusy = false,
+}: {
+  booking: BookingRecord;
+  onRequestRefund?: () => void;
+  refundBusy?: boolean;
+}) {
   return (
     <article className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border silk-border bg-obsidian/55 p-4">
       <div>
         <p className="font-serif text-xl text-blush">{booking.museName}</p>
-        <p className="mt-1 text-xs text-muted-rose">
+        <p className="mt-1 text-sm text-muted-rose">
           Meeting: {booking.meetingDate || "Date pending"} · {booking.bookingType === "overnight" ? "Overnight" : `${booking.durationMinutes} min`} · {booking.slot}
         </p>
-        {(booking.contactPhone || booking.contactEmail) && <p className="mt-1 text-xs text-muted-rose">Contact: {[booking.contactPhone, booking.contactEmail].filter(Boolean).join(" · ")}</p>}
-        {booking.hotelAddress && <p className="mt-1 break-words text-xs text-muted-rose">Hotel / meeting address: {booking.hotelAddress}</p>}
-        <p className="mt-1 text-[11px] text-muted-rose">
+        {(booking.contactPhone || booking.contactEmail) && <p className="mt-1 text-sm text-muted-rose">Contact: {[booking.contactPhone, booking.contactEmail].filter(Boolean).join(" · ")}</p>}
+        {booking.hotelAddress && <p className="mt-1 break-words text-sm text-muted-rose">Meeting address: {booking.hotelAddress}</p>}
+        <p className="mt-1 text-sm text-muted-rose">
           Payment: {booking.paymentMethod || "—"} · {booking.paymentStatus || "—"}
           {booking.paymentMethod === "bitcoin" && booking.bitcoinTxId ? ` · TXID ${booking.bitcoinTxId}` : ""}
         </p>
       </div>
-      <div className="text-right">
+      <div className="space-y-2 text-right">
         <p className="text-sm text-champagne">${booking.estimatedTotal} USD</p>
-        <span className="mt-1 inline-flex rounded-full border border-champagne/25 bg-champagne/10 px-2.5 py-1 text-[10px] uppercase tracking-wider text-champagne">
+        <span className="mt-1 inline-flex rounded-full border border-champagne/25 bg-champagne/10 px-2.5 py-1 text-xs uppercase tracking-wider text-champagne">
           {booking.status}
         </span>
+        {booking.refundStatus === "requested" && (
+          <p className="text-sm text-champagne">Refund requested</p>
+        )}
+        {booking.refundStatus === "refunded" && (
+          <p className="text-sm text-champagne">Refund sent</p>
+        )}
+        {booking.refundStatus === "declined" && (
+          <p className="text-sm text-muted-rose">Previous request closed</p>
+        )}
+        {onRequestRefund && booking.refundStatus !== "requested" && booking.refundStatus !== "refunded" && canRequestRefund(booking) && (
+          <button
+            type="button"
+            disabled={refundBusy}
+            onClick={onRequestRefund}
+            className="rounded-full border border-champagne/40 px-4 py-2 text-sm text-champagne transition-colors hover:bg-champagne/10 disabled:opacity-60"
+          >
+            {refundBusy ? "Sending..." : "Request refund"}
+          </button>
+        )}
       </div>
     </article>
   );
 }
 
-function StatCard({ label, value, detail }: { label: string; value: number; detail: string }) {
+function StatCard({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-2xl border silk-border glass-boudoir p-5">
-      <p className="text-xs uppercase tracking-wider text-muted-rose">{label}</p>
+      <p className="text-sm uppercase tracking-wider text-muted-rose">{label}</p>
       <p className="mt-2 font-serif text-4xl text-champagne">{value}</p>
-      <p className="mt-1 text-xs text-muted-rose">{detail}</p>
     </div>
   );
 }
@@ -558,7 +687,7 @@ function StatCard({ label, value, detail }: { label: string; value: number; deta
 function SectionHeading({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
     <div>
-      <p className="text-[11px] uppercase tracking-[0.2em] text-champagne">{eyebrow}</p>
+      <p className="text-xs uppercase tracking-[0.2em] text-champagne">{eyebrow}</p>
       <h2 className="mt-1 font-serif text-3xl sm:text-4xl">{title}</h2>
     </div>
   );
@@ -582,7 +711,7 @@ function EmptyState({
       <button
         type="button"
         onClick={onAction}
-        className="mt-5 rounded-full border border-champagne/40 px-5 py-2.5 text-xs uppercase tracking-wider text-champagne transition-colors hover:bg-champagne/10"
+        className="mt-5 rounded-full border border-champagne/40 px-5 py-2.5 text-sm text-champagne transition-colors hover:bg-champagne/10"
       >
         {action}
       </button>
@@ -594,7 +723,7 @@ const inputStyle = "w-full rounded-xl border silk-border bg-obsidian/70 px-3.5 p
 const readOnlyStyle = "mt-1.5 rounded-xl border silk-border bg-obsidian/50 px-3.5 py-3 text-sm text-blush";
 
 function ProfileField({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="block text-xs uppercase tracking-wider text-muted-rose">{label}<span className="mt-1.5 block">{children}</span></label>;
+  return <label className="block text-sm uppercase tracking-wider text-muted-rose">{label}<span className="mt-1.5 block">{children}</span></label>;
 }
 
 function LoadingPage({ message = "Loading your private dashboard..." }: { message?: string }) {

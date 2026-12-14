@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { calculateBookingTotal } from "@/lib/booking-pricing";
 import { getBitcoinQuote } from "@/lib/bitcoin-price";
+import { getMeetingAt } from "@/lib/refund-policy";
 import {
   createFirestoreRecord,
   getFirebaseServiceAccessToken,
@@ -13,6 +14,7 @@ interface CreateBookingBody {
   museId?: string;
   bookingType?: "session" | "overnight";
   meetingDate?: string;
+  meetingTimezoneOffsetMinutes?: number;
   slot?: string;
   format?: string;
   durationMinutes?: number;
@@ -54,6 +56,12 @@ export async function POST(request: Request) {
     if (meetingDate < new Date().toISOString().slice(0, 10)) {
       return NextResponse.json({ error: "Choose a meeting date that is today or later." }, { status: 400 });
     }
+    if (
+      typeof body.meetingTimezoneOffsetMinutes === "number" &&
+      (!Number.isInteger(body.meetingTimezoneOffsetMinutes) || Math.abs(body.meetingTimezoneOffsetMinutes) > 840)
+    ) {
+      return NextResponse.json({ error: "Choose a valid meeting time zone." }, { status: 400 });
+    }
 
     const contactPhone = typeof body.contactPhone === "string" ? body.contactPhone.trim() : "";
     const contactEmail = typeof body.contactEmail === "string" ? body.contactEmail.trim() : "";
@@ -91,6 +99,10 @@ export async function POST(request: Request) {
     if (bookingType === "overnight" && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(slot)) {
       return NextResponse.json({ error: "Choose a valid overnight start time." }, { status: 400 });
     }
+    const meetingAt = getMeetingAt(meetingDate, slot, body.meetingTimezoneOffsetMinutes ?? 0);
+    if (meetingAt && Date.parse(meetingAt) <= Date.now()) {
+      return NextResponse.json({ error: "Choose a meeting time in the future." }, { status: 400 });
+    }
 
     let estimatedTotal: number;
     try {
@@ -126,6 +138,7 @@ export async function POST(request: Request) {
       estimatedTotal,
       bookingType,
       meetingDate: body.meetingDate,
+      ...(meetingAt && { meetingAt }),
       paymentMethod,
       paymentStatus: "pending",
       status: "payment_pending",

@@ -23,9 +23,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RAW DESIRE — Private Adult Model Sessions & Velvet Concierge",
+  title: "RAW DESIRE — Adult Muse Bookings & Concierge",
   description:
-    "An invitation-style 21+ sanctuary for discreet, private sessions with verified muses.",
+    "An adults-only booking platform for sessions and overnight appointments with listed muses.",
 };
 
 export default function RootLayout({

@@ -65,6 +65,11 @@ export interface BookingRecord {
   bitcoinAmount?: string;
   bitcoinUsdRate?: number;
   bitcoinQuotedAt?: string;
+  meetingAt?: string;
+  refundStatus?: "requested" | "refunded" | "declined";
+  refundRequestedAt?: string;
+  refundReviewedAt?: string;
+  refundReviewedBy?: string;
   ccbillSubscriptionId?: string;
   ccbillTransactionId?: string;
   status: string;

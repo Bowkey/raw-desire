@@ -31,10 +31,9 @@ export function AgeGateModal({ open, onConfirm }: AgeGateModalProps) {
           </h2>
 
           <p className="mt-4 text-base leading-relaxed text-muted-rose sm:text-lg">
-            This private lounge connects consenting adults with verified models
-            for encrypted 1-on-1 sessions. By entering, you confirm you are at
-            least 21 years old and
-            consent to viewing adult-oriented themes.
+            This site is for adults aged 21 and over. By entering, you confirm
+            that you meet the age requirement and consent to viewing adult-oriented
+            content. Age confirmation is self-declared and is not ID verification.
           </p>
 
           <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
@@ -54,8 +53,7 @@ export function AgeGateModal({ open, onConfirm }: AgeGateModalProps) {
           </div>
 
           <p className="mt-6 text-xs leading-relaxed text-muted-rose/70 sm:text-sm">
-            Zero tracking cookies • Discreet billing descriptor • End-to-end
-            private rooms
+            Do not continue if you are under 21.
           </p>
         </div>
       </div>

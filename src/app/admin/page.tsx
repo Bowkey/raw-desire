@@ -374,6 +374,37 @@ export default function AdminPage() {
     }
   }
 
+  async function resolveRefundRequest(
+    booking: BookingRecord,
+    resolution: "refunded" | "declined",
+  ) {
+    if (!admin) return;
+    if (resolution === "refunded" && booking.paymentStatus !== "paid") {
+      setError("Only mark a refund as sent after a payment has been recorded and refunded.");
+      return;
+    }
+
+    const confirmation = resolution === "refunded"
+      ? "Confirm that you have processed this refund through the payment provider. This only records the result in Raw Desire."
+      : "Close this refund request without issuing a refund?";
+    if (!window.confirm(confirmation)) return;
+
+    setError("");
+    setNotice("");
+    try {
+      await setDocument("bookings", booking.id, {
+        refundStatus: resolution,
+        refundReviewedAt: new Date().toISOString(),
+        refundReviewedBy: admin.uid,
+        ...(resolution === "refunded" ? { paymentStatus: "refunded" } : {}),
+      }, admin);
+      await refresh();
+      setNotice(resolution === "refunded" ? "Refund marked as sent." : "Refund request closed.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to update the refund request.");
+    }
+  }
+
   function signOut() {
     localStorage.removeItem("raw-desire-session");
     router.replace("/");
@@ -486,6 +517,28 @@ export default function AdminPage() {
                   {(booking.contactPhone || booking.contactEmail) && <p className="mt-1 text-xs text-muted-rose">Client contact: {[booking.contactPhone, booking.contactEmail].filter(Boolean).join(" · ")}</p>}
                   {booking.hotelAddress && <p className="mt-1 break-words text-xs text-muted-rose">Hotel / meeting address: {booking.hotelAddress}</p>}
                   <p className="mt-1 text-[11px] text-muted-rose">Client: {booking.clientUid} · Ref: {booking.id}</p>
+                  {booking.refundStatus && <p className="mt-2 text-sm text-champagne">
+                    Refund: {booking.refundStatus}{booking.refundRequestedAt ? ` · Requested ${new Date(booking.refundRequestedAt).toLocaleString()}` : ""}
+                  </p>}
+                  {booking.refundStatus === "requested" && <div className="mt-2 space-y-2">
+                    <p className="text-sm text-muted-rose">
+                      Process any refund with the original payment provider first. These controls only record the outcome.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {booking.paymentStatus === "paid" && <button
+                        onClick={() => void resolveRefundRequest(booking, "refunded")}
+                        className="rounded-full border border-champagne/40 px-4 py-2 text-xs text-champagne"
+                      >
+                        Mark refund sent
+                      </button>}
+                      <button
+                        onClick={() => void resolveRefundRequest(booking, "declined")}
+                        className="rounded-full border border-scarlet/40 px-4 py-2 text-xs text-blush"
+                      >
+                        Close request
+                      </button>
+                    </div>
+                  </div>}
                   {booking.paymentMethod === "bitcoin" && <>
                     <p className="mt-2 break-all text-xs text-champagne">BTC amount: {booking.bitcoinAmount ?? "—"} · TXID: {booking.bitcoinTxId ?? "Not submitted"}</p>
                     <p className="mt-1 text-[11px] text-muted-rose">Quoted {booking.bitcoinQuotedAt ? new Date(booking.bitcoinQuotedAt).toLocaleString() : "—"} at ${booking.bitcoinUsdRate?.toLocaleString() ?? "—"} USD/BTC</p>

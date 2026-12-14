@@ -36,8 +36,6 @@ export function LandingPage({ currentYear }: LandingPageProps) {
   const [liveOnly, setLiveOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [bookingModel, setBookingModel] = useState<ModelProfile | null>(null);
-  const [vipAnnual, setVipAnnual] = useState(true);
-  const [vipJoined, setVipJoined] = useState<string | null>(null);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [models, setModels] = useState<ModelProfile[]>(() =>
     isFirebaseConfigured ? [] : MODELS,
@@ -150,9 +148,9 @@ export function LandingPage({ currentYear }: LandingPageProps) {
 
           <div className="mx-auto max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-7 space-y-7">
-              <div className="inline-flex items-center gap-2.5 rounded-full border border-champagne/30 bg-oxblood/60 px-4 py-1.5 text-[11px] uppercase tracking-[0.26em] text-champagne">
+              <div className="inline-flex items-center gap-2.5 rounded-full border border-champagne/30 bg-oxblood/60 px-4 py-1.5 text-xs uppercase tracking-[0.26em] text-champagne">
                 <span className="h-1.5 w-1.5 rounded-full bg-scarlet" />
-                Private Invitation • 21+ Verified Sanctuary
+                Adults Only • 21+
               </div>
 
               <h1 className="font-serif text-5xl sm:text-6xl lg:text-7xl leading-[1.03] tracking-tight text-blush">
@@ -166,10 +164,8 @@ export function LandingPage({ currentYear }: LandingPageProps) {
               </h1>
 
               <p className="max-w-xl text-base sm:text-lg leading-relaxed text-muted-rose">
-                Step behind the velvet curtain. Book verified models for
-                encrypted 1-on-1 video rooms, candlelit audio sessions, and
-                bespoke after-hours companionship—crafted around absolute
-                discretion.
+                Browse muse profiles, request a session or overnight booking,
+                and share the details needed to arrange your meeting.
               </p>
 
               <div className="flex flex-wrap items-center gap-4 pt-1">
@@ -177,7 +173,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                   href="#models"
                   className="rounded-full bg-linear-to-r from-crimson via-scarlet to-rose-700 px-8 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-white shadow-[0_0_32px_rgba(225,29,72,0.5)] hover:shadow-[0_0_44px_rgba(225,29,72,0.75)] transition-all"
                 >
-                  Explore Verified Muses
+                  Explore Muses
                 </a>
                 <a
                   href="#experiences"
@@ -190,10 +186,10 @@ export function LandingPage({ currentYear }: LandingPageProps) {
               {/* Trust Pillars */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t silk-border">
                 {[
-                  { value: "100%", label: "ID-Verified Muses" },
-                  { value: "Zero", label: "Session Recordings" },
-                  { value: "256-Bit", label: "Encrypted Rooms" },
-                  { value: "Discreet", label: "Neutral Billing" },
+                  { value: "21+", label: "Adults only" },
+                  { value: "Card", label: "CCBill checkout" },
+                  { value: "Bitcoin", label: "Manual review" },
+                  { value: "Before meeting", label: "Refund requests" },
                 ].map((stat) => (
                   <div key={stat.label}>
                     <div className="font-serif text-2xl text-champagne">
@@ -290,8 +286,8 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                 </h2>
                 <p className="mt-2 max-w-xl text-sm text-muted-rose">
                   Every muse sets her own schedule, atmosphere, and boundaries.
-                  Select a profile to tailor your private room duration and
-                  mood cues.
+                  Select a profile to review available booking options and
+                  share relevant preferences.
                 </p>
               </div>
 
@@ -353,7 +349,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                   No muses match that exact filter tonight.
                 </p>
                 <p className="mt-2 text-sm text-muted-rose">
-                  Reset your mood filters to view all verified companions.
+                  Reset your filters to view all available profiles.
                 </p>
                 <button
                   type="button"
@@ -481,23 +477,23 @@ export function LandingPage({ currentYear }: LandingPageProps) {
           </div>
         </section>
 
-        {/* PRIVATE EXPERIENCE FORMATS */}
+        {/* BOOKING OPTIONS */}
         <section
           id="experiences"
           className="py-20 px-4 sm:px-6 border-t silk-border bg-linear-to-b from-velvet/60 to-obsidian"
         >
           <div className="mx-auto max-w-7xl">
             <div className="text-center max-w-2xl mx-auto mb-14">
-              <span className="text-[11px] uppercase tracking-[0.26em] text-champagne">
-                Bespoke Encounters
+              <span className="text-xs uppercase tracking-[0.26em] text-champagne">
+                Booking Options
               </span>
               <h2 className="mt-2 font-serif text-4xl sm:text-5xl text-blush">
-                Three Ways to{" "}
-                <span className="italic text-champagne">Indulge</span>
+                Simple, Clear{" "}
+                <span className="italic text-champagne">Bookings</span>
               </h2>
               <p className="mt-3 text-sm text-muted-rose">
-                Every booking unlocks an isolated, watermarked private sanctuary
-                designed around your pace and privacy.
+                Choose a muse, set the meeting details, then review the payment
+                and booking status from your account.
               </p>
             </div>
 
@@ -505,24 +501,21 @@ export function LandingPage({ currentYear }: LandingPageProps) {
               {[
                 {
                   number: "01",
-                  title: "Encrypted 1-on-1 Video",
-                  subtitle: "4K Zero-Latency Private Room",
-                  desc: "Face-to-face intimacy with peer-to-peer encryption, dynamic lighting requests, and zero trace left on servers once the room closes.",
-                  cta: "Book Video Room",
+                  title: "Scheduled Session",
+                  subtitle: "Choose a date and time",
+                  desc: "Select a muse, session format, duration, date and available time. Your request and payment status appear in your client dashboard.",
                 },
                 {
                   number: "02",
-                  title: "Bespoke Fantasy & Roleplay",
-                  subtitle: "Curated Script & Wardrobe",
-                  desc: "Share your preferred scenario, lingerie palette, or power dynamic before entering. Your muse prepares the atmosphere exclusively for you.",
-                  cta: "Customize Scenario",
+                  title: "Overnight Booking",
+                  subtitle: "Choose a start time",
+                  desc: "Request an overnight booking, select a start time, and provide a hotel or meeting address for coordination.",
                 },
                 {
                   number: "03",
-                  title: "Black-Card VIP Concierge",
-                  subtitle: "Extended Evenings & Priority",
-                  desc: "Direct scheduling for multi-hour private sessions, travel companion introductions, and dedicated white-glove discretion.",
-                  cta: "Explore VIP Access",
+                  title: "Payment Methods",
+                  subtitle: "CCBill when enabled or Bitcoin",
+                  desc: "Card checkout is available when CCBill is configured. Bitcoin payments are manual and require an administrator to review the transaction ID.",
                 },
               ].map((item) => (
                 <div
@@ -539,7 +532,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                     <h3 className="mt-6 font-serif text-3xl text-blush">
                       {item.title}
                     </h3>
-                    <p className="mt-1 text-xs uppercase tracking-widest text-champagne">
+                    <p className="mt-1 text-sm uppercase tracking-widest text-champagne">
                       {item.subtitle}
                     </p>
                     <p className="mt-4 text-sm leading-relaxed text-muted-rose">
@@ -547,47 +540,45 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={quickBook}
-                    className="mt-8 inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-champagne hover:text-blush transition-colors cursor-pointer"
+                  <a
+                    href="#models"
+                    className="mt-8 inline-flex items-center gap-2 text-sm text-champagne hover:text-blush transition-colors"
                   >
-                    {item.cta} <span aria-hidden="true">→</span>
-                  </button>
+                    Browse muses <span aria-hidden="true">→</span>
+                  </a>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* DISCRETION & CONSENT ARCHITECTURE */}
+        {/* PRIVACY & BILLING */}
         <section
           id="discretion"
           className="py-20 px-4 sm:px-6 border-t silk-border"
         >
           <div className="mx-auto max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-5 space-y-5">
-              <span className="text-[11px] uppercase tracking-[0.26em] text-champagne">
-                Privacy Architecture
+              <span className="text-xs uppercase tracking-[0.26em] text-champagne">
+                Privacy &amp; Billing
               </span>
               <h2 className="font-serif text-4xl sm:text-5xl text-blush leading-tight">
-                Absolute Discretion.{" "}
-                <span className="italic text-champagne">Mutual Consent.</span>
+                Clear Terms.{" "}
+                <span className="italic text-champagne">Respectful Meetings.</span>
               </h2>
               <p className="text-sm leading-relaxed text-muted-rose">
-                True intimacy requires effortless trust. Raw Desire is engineered
-                from the ground up so guests and muses interact in total
-                confidentiality without compromise.
+                We use the details you submit to manage your account, booking,
+                payment review and support. Firebase stores account and booking
+                records; authorized administrators can access them to provide
+                those services.
               </p>
               <div className="rounded-2xl border border-crimson/35 bg-oxblood/45 p-5">
                 <div className="text-xs uppercase tracking-widest text-champagne">
-                  Guaranteed Neutral Statement
+                  Card Billing
                 </div>
-                <p className="mt-1.5 font-mono text-sm text-blush">
-                  RD STUDIO HOLDINGS LTD • LONDON / ZURICH
-                </p>
                 <p className="mt-1 text-xs text-muted-rose">
-                  Appears cleanly on all credit cards and digital wallets.
+                  Card checkout is handled by CCBill. The statement descriptor
+                  is set by the payment provider and your bank.
                 </p>
               </div>
             </div>
@@ -595,20 +586,20 @@ export function LandingPage({ currentYear }: LandingPageProps) {
             <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
               {[
                 {
-                  title: "Ephemeral Room Keys",
-                  body: "Private links expire automatically after your session. Chat logs and room metadata are purged immediately.",
+                  title: "Account & Booking Data",
+                  body: "We store your account email and age declaration, plus booking date, time, muse, contact details, meeting address and payment status to manage your request.",
                 },
                 {
-                  title: "Biometric Muse Verification",
-                  body: "Every model undergoes strict 21+ government ID and live liveness verification with transparent consent agreements.",
+                  title: "Card Payments",
+                  body: "Card details are entered on CCBill checkout, not in the Raw Desire booking form. Check CCBill and your card issuer for their handling and statement details.",
                 },
                 {
-                  title: "Alias-First Guest Profiles",
-                  body: "Enter private rooms under a chosen alias. Your personal identity is never shared inside the lounge.",
+                  title: "Bitcoin Payments",
+                  body: "The wallet address, quote and transaction ID may be stored with your booking for manual payment review. Blockchain transactions are public and cannot be reversed by Raw Desire.",
                 },
                 {
-                  title: "Protected Escrow Booking",
-                  body: "Funds are held securely and released only when your private room opens on schedule with full concierge support.",
+                  title: "Data Questions",
+                  body: "Only provide information needed to arrange a booking. Contact support with questions about your account or the details associated with a booking.",
                 },
               ].map((pillar) => (
                 <div
@@ -627,127 +618,58 @@ export function LandingPage({ currentYear }: LandingPageProps) {
           </div>
         </section>
 
-        {/* VIP PASS TIERS */}
+        {/* VIP CONCIERGE */}
         <section
           id="vip"
           className="py-20 px-4 sm:px-6 border-t silk-border bg-linear-to-b from-obsidian via-velvet/50 to-obsidian"
         >
           <div className="mx-auto max-w-5xl">
             <div className="text-center mb-10">
-              <span className="text-[11px] uppercase tracking-[0.26em] text-champagne">
-                Private Lounge Membership
+              <span className="text-xs uppercase tracking-[0.26em] text-champagne">
+                VIP Concierge
               </span>
               <h2 className="mt-2 font-serif text-4xl sm:text-5xl text-blush">
-                Choose Your{" "}
-                <span className="italic text-champagne">Access Level</span>
+                Personal help,{" "}
+                <span className="italic text-champagne">clear expectations</span>
               </h2>
-
-              <div className="mt-6 inline-flex items-center gap-2 rounded-full border silk-border bg-velvet/80 p-1">
-                <button
-                  type="button"
-                  onClick={() => setVipAnnual(false)}
-                  className={`rounded-full px-4 py-1.5 text-xs transition-all cursor-pointer ${
-                    !vipAnnual
-                      ? "bg-crimson text-white font-medium"
-                      : "text-muted-rose hover:text-blush"
-                  }`}
-                >
-                  Monthly
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setVipAnnual(true)}
-                  className={`rounded-full px-4 py-1.5 text-xs transition-all cursor-pointer ${
-                    vipAnnual
-                      ? "bg-crimson text-white font-medium"
-                      : "text-muted-rose hover:text-blush"
-                  }`}
-                >
-                  Annual (Save 20%)
-                </button>
-              </div>
+              <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-muted-rose">
+                Use the booking form for dates, preferences and meeting details.
+                Contact support for help with arrangements or an existing request.
+              </p>
             </div>
 
-            {vipJoined && (
-              <div className="mb-8 rounded-2xl border border-champagne/40 bg-oxblood/70 px-6 py-4 text-center text-sm text-blush">
-                Invitation queued for <span className="text-champagne font-medium">{vipJoined}</span>. Select any muse above to start your first private booking immediately.
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Tier 1 */}
-              <div className="rounded-3xl border silk-border glass-boudoir p-8 flex flex-col justify-between">
-                <div>
-                  <span className="text-xs uppercase tracking-[0.22em] text-muted-rose">
-                    Pay-Per-Session
-                  </span>
-                  <h3 className="mt-2 font-serif text-3xl text-blush">
-                    Velvet Guest
-                  </h3>
-                  <div className="mt-4 flex items-baseline gap-2">
-                    <span className="font-serif text-4xl text-champagne">
-                      $0
-                    </span>
-                    <span className="text-xs text-muted-rose">
-                      membership fee
-                    </span>
-                  </div>
-                  <ul className="mt-6 space-y-3 text-sm text-muted-rose">
-                    <li>• Instant access to live 1-on-1 private rooms</li>
-                    <li>• Encrypted video & binaural audio formats</li>
-                    <li>• Neutral billing descriptor on every booking</li>
-                    <li>• Custom mood cues prior to session start</li>
-                  </ul>
-                </div>
-
-                <a
-                  href="#models"
-                  className="mt-8 block w-full rounded-full border silk-border py-3 text-center text-xs font-medium uppercase tracking-[0.2em] text-champagne hover:border-champagne/50 hover:bg-oxblood/50 transition-all"
-                >
-                  Browse Muses Free
-                </a>
-              </div>
-
-              {/* Tier 2 */}
-              <div className="relative rounded-3xl border border-champagne/45 bg-linear-to-b from-oxblood/80 via-velvet/95 to-obsidian p-8 flex flex-col justify-between shadow-[0_24px_80px_rgba(185,28,60,0.22)]">
-                <span className="absolute -top-3 right-6 rounded-full bg-linear-to-r from-champagne to-amber-200 px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-obsidian">
-                  Most Coveted
-                </span>
-
-                <div>
-                  <span className="text-xs uppercase tracking-[0.22em] text-champagne">
-                    Black-Card Concierge
-                  </span>
-                  <h3 className="mt-2 font-serif text-3xl text-blush">
-                    Obsidian VIP
-                  </h3>
-                  <div className="mt-4 flex items-baseline gap-2">
-                    <span className="font-serif text-4xl text-champagne">
-                      ${vipAnnual ? "79" : "99"}
-                    </span>
-                    <span className="text-xs text-muted-rose">/ month</span>
-                  </div>
-                  <ul className="mt-6 space-y-3 text-sm text-blush/90">
-                    <li>• Priority access to invitation-only muses</li>
-                    <li>• Complimentary bespoke wardrobe & script prep</li>
-                    <li>• 15% preferred rate on 60+ minute sessions</li>
-                    <li>• Dedicated 24/7 private concierge & rescheduling</li>
-                  </ul>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setVipJoined(
-                      `Obsidian VIP (${vipAnnual ? "Annual" : "Monthly"})`
-                    )
-                  }
-                  className="mt-8 w-full rounded-full bg-linear-to-r from-crimson via-scarlet to-rose-700 py-3 text-xs font-semibold uppercase tracking-[0.2em] text-white shadow-[0_0_26px_rgba(225,29,72,0.45)] hover:shadow-[0_0_36px_rgba(225,29,72,0.7)] transition-all cursor-pointer"
-                >
-                  Request Obsidian Pass
-                </button>
-              </div>
+            <div className="grid gap-5 md:grid-cols-3">
+              {[
+                {
+                  title: "Booking assistance",
+                  body: "Ask support about availability, meeting details or changes to a booking request.",
+                },
+                {
+                  title: "Share preferences",
+                  body: "Add relevant notes to your booking. Muses can review requests and confirm what they are comfortable providing.",
+                },
+                {
+                  title: "Confirm terms first",
+                  body: "Review the estimated total in the booking flow. Ask support to confirm any additional fee or special arrangement before agreeing to it.",
+                },
+              ].map((item) => (
+                <article key={item.title} className="rounded-2xl border silk-border glass-boudoir p-6">
+                  <h3 className="font-serif text-2xl text-champagne">{item.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-rose">{item.body}</p>
+                </article>
+              ))}
             </div>
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-5">
+              <a href="#models" className="rounded-full bg-crimson px-5 py-3 text-sm font-medium text-white hover:bg-scarlet">
+                Browse muses
+              </a>
+              {supportContacts.supportEmail || supportContacts.supportTelegram || supportContacts.supportWhatsApp
+                ? <SupportContactLinks {...supportContacts} />
+                : <p className="text-sm text-muted-rose">Support contact details are not available yet.</p>}
+            </div>
+            <p className="mt-5 text-center text-sm text-muted-rose">
+              This page does not sell a VIP subscription or charge a concierge fee.
+            </p>
           </div>
         </section>
 
@@ -796,6 +718,57 @@ export function LandingPage({ currentYear }: LandingPageProps) {
             </div>
           </div>
         </section>
+
+        <section id="refunds" className="border-t silk-border px-4 py-16 sm:px-6">
+          <div className="mx-auto max-w-4xl rounded-3xl border silk-border glass-boudoir p-6 sm:p-9">
+            <span className="text-xs uppercase tracking-[0.24em] text-champagne">Refund Policy</span>
+            <h2 className="mt-2 font-serif text-4xl text-blush">Ask before your meeting</h2>
+            <div className="mt-4 space-y-3 text-base leading-relaxed text-muted-rose">
+              <p>
+                Every client may request a refund at any time before their scheduled meeting begins.
+                Submit a request from Dashboard → Bookings, or contact support. Requests are timestamped
+                and reviewed by an administrator.
+              </p>
+              <p>
+                Submitting a request does not automatically cancel the booking or send funds. If payment
+                was collected and a refund is approved, an administrator processes it through the payment
+                provider or wallet. Bitcoin refunds require a separate transfer; Bitcoin transactions
+                cannot be reversed.
+              </p>
+              <p>
+                A request submitted before the meeting remains eligible for review even if the review
+                happens later. If no payment was collected, there are no funds to return.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="compliance" className="border-t silk-border px-4 py-16 sm:px-6">
+          <div className="mx-auto max-w-4xl">
+            <span className="text-xs uppercase tracking-[0.24em] text-champagne">21+ Compliance</span>
+            <h2 className="mt-2 font-serif text-4xl text-blush">Adults only. Consent always.</h2>
+            <div className="mt-4 space-y-3 text-base leading-relaxed text-muted-rose">
+              <p>
+                Clients and muses must be adults aged 21 and over. New clients enter a date of birth
+                meeting that requirement and confirm their age at the site notice. These are
+                self-declarations, not independent identity or government-ID verification. The
+                operator must confirm a muse&apos;s age before publishing their profile.
+              </p>
+              <p>
+                Do not register or book if you are under 21. All arrangements require mutual consent;
+                respect each muse&apos;s stated boundaries. Contact support to report suspected underage
+                activity or a consent concern.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={requestAgeVerification}
+              className="mt-6 rounded-full border silk-border px-5 py-3 text-sm text-champagne transition-colors hover:bg-champagne/10"
+            >
+              Open age confirmation
+            </button>
+          </div>
+        </section>
       </main>
 
       {/* FOOTER */}
@@ -820,15 +793,21 @@ export function LandingPage({ currentYear }: LandingPageProps) {
             >
               Privacy & Billing
             </a>
+            <a href="#refunds" className="hover:text-champagne transition-colors">
+              Refund Policy
+            </a>
             <a href="#vip" className="hover:text-champagne transition-colors">
               VIP Concierge
+            </a>
+            <a href="#compliance" className="hover:text-champagne transition-colors">
+              21+ Compliance
             </a>
             <button
               type="button"
               onClick={requestAgeVerification}
               className="hover:text-champagne transition-colors cursor-pointer"
             >
-              21+ Compliance Notice
+              Age confirmation
             </button>
           </div>
 
@@ -840,8 +819,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
           )}
 
           <div className="text-[11px] text-muted-rose/70">
-            © {currentYear} RD Studio Holdings Ltd. All muses are
-            verified 21+.
+            © {currentYear} RD Studio Holdings Ltd. Clients must be 21+.
           </div>
         </div>
       </footer>
