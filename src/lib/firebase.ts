@@ -1,5 +1,7 @@
 "use client";
 
+import { DEFAULT_HOURLY_RATE } from "@/data/models";
+
 export type UserRole = "admin" | "muse" | "client";
 export type AccountStatus = "active" | "suspended" | "deleted";
 
@@ -23,17 +25,17 @@ export interface AppUser {
 export interface MuseRecord {
   id: string;
   fullname: string;
-  age?: number;
+  age?: number | null;
   gender?: string;
   sexualPreference?: string;
   tagline?: string;
   caste?: string;
   nationality?: string;
-  bookingPrice?: number;
-  overnightPrice?: number;
-  profileImage?: string;
-  rating?: number;
-  hourlyRate?: number;
+  bookingPrice?: number | null;
+  overnightPrice?: number | null;
+  profileImage?: string | null;
+  rating?: number | null;
+  hourlyRate?: number | null;
   categories?: string[];
   tags?: string[];
   boundaries?: string[];
@@ -436,21 +438,26 @@ export function accountFromAuth(
 
 export function mapMuseToModel(muse: MuseRecord) {
   const categories = muse.categories ?? [];
-  const mediaImage = muse.profileImage ?? muse.media?.find((item) => item.type === "image")?.url;
+  const mediaImage = (typeof muse.profileImage === "string" && muse.profileImage) ||
+    muse.media?.find((item) => item.type === "image")?.url;
   return {
     id: muse.id,
     name: muse.fullname,
+    age: typeof muse.age === "number" ? muse.age : undefined,
+    nationality: muse.nationality ?? undefined,
     monogram: muse.fullname.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase(),
     tagline: muse.tagline ?? "",
-    city: muse.nationality ?? "Private Profile",
+    city: "Location not listed",
     timezone: "Local time",
     status: "By Invitation" as const,
     isLive: false,
-    rating: muse.rating ?? 0,
+    rating: typeof muse.rating === "number" ? muse.rating : 0,
     sessionsCompleted: 0,
-    baseRate30Min: muse.bookingPrice ?? 0,
-    hourlyRate: muse.hourlyRate ?? 0,
-    overnightPrice: muse.overnightPrice,
+    baseRate30Min: typeof muse.bookingPrice === "number" ? muse.bookingPrice : 0,
+    hourlyRate: typeof muse.hourlyRate === "number" && muse.hourlyRate > 0
+      ? muse.hourlyRate
+      : DEFAULT_HOURLY_RATE,
+    overnightPrice: typeof muse.overnightPrice === "number" ? muse.overnightPrice : undefined,
     categories: categories as ("Live Tonight" | "Intimate Video" | "Velvet & Roleplay" | "GFE & Companionship" | "Dominant & Fetish")[],
     tags: muse.tags ?? [],
     languages: [],

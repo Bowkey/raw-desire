@@ -61,8 +61,9 @@ stores profile metadata and media URLs.
 
 - **Admin**: Creates and publishes muse profiles, sets ratings and platform
   settings (including Bitcoin payment details and public support contacts),
-  manages per-muse overnight prices and client accounts, reviews Bitcoin
-  payments and refund requests, and publishes announcements. Refunds are
+  manages hourly rates (default $37 USD for new or unset profiles), overnight
+  prices and client accounts, reviews Bitcoin payments and refund requests, and
+  publishes announcements. Refunds are
   processed manually through the original payment provider or wallet; the
   dashboard records request and review status but does not transfer funds.
   Configured support email, Telegram, and WhatsApp links appear in the public

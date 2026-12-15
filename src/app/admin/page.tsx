@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { DEFAULT_HOURLY_RATE } from "@/data/models";
 import {
   deleteDocument,
   getDocument,
@@ -59,7 +60,7 @@ const emptyMuse: MuseFormState = {
   bookingPrice: "",
   overnightPrice: "",
   rating: "",
-  hourlyRate: "",
+  hourlyRate: String(DEFAULT_HOURLY_RATE),
   theme: "",
   categories: [],
   tags: [],
@@ -78,6 +79,7 @@ export default function AdminPage() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [museForm, setMuseForm] = useState(emptyMuse);
+  const [editingMuseId, setEditingMuseId] = useState<string | null>(null);
   const [mediaFiles, setMediaFiles] = useState<File[]>([]);
   const [announcementTitle, setAnnouncementTitle] = useState("");
   const [announcementBody, setAnnouncementBody] = useState("");
@@ -192,7 +194,37 @@ export default function AdminPage() {
     }));
   }
 
-  async function createMuse(event: React.FormEvent<HTMLFormElement>) {
+  function editMuse(muse: MuseRecord) {
+    setEditingMuseId(muse.id);
+    setMuseForm({
+      fullname: muse.fullname,
+      age: typeof muse.age === "number" ? String(muse.age) : "",
+      gender: muse.gender ?? "",
+      sexualPreference: muse.sexualPreference ?? "",
+      tagline: muse.tagline ?? "",
+      caste: muse.caste ?? "",
+      nationality: muse.nationality ?? "",
+      bookingPrice: typeof muse.bookingPrice === "number" ? String(muse.bookingPrice) : "",
+      overnightPrice: typeof muse.overnightPrice === "number" ? String(muse.overnightPrice) : "",
+      rating: typeof muse.rating === "number" ? String(muse.rating) : "",
+      hourlyRate: typeof muse.hourlyRate === "number" && muse.hourlyRate > 0
+        ? String(muse.hourlyRate)
+        : String(DEFAULT_HOURLY_RATE),
+      theme: muse.theme ?? "",
+      categories: muse.categories ?? [],
+      tags: muse.tags ?? [],
+      boundaries: muse.boundaries ?? [],
+    });
+    setMediaFiles([]);
+  }
+
+  function cancelMuseEdit() {
+    setEditingMuseId(null);
+    setMuseForm(emptyMuse);
+    setMediaFiles([]);
+  }
+
+  async function saveMuse(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!admin) return;
     setError("");
@@ -200,47 +232,86 @@ export default function AdminPage() {
     setBusy(true);
     try {
       if (mediaFiles.length > 6) throw new Error("Choose no more than six photos and videos.");
-      const media = await uploadMedia(mediaFiles);
-      const rating = museForm.rating ? Number(museForm.rating) : undefined;
-      if (rating !== undefined && (rating < 0 || rating > 5)) throw new Error("Rating must be between 0 and 5.");
-      const muse: Omit<MuseRecord, "id"> = {
+      const age = Number(museForm.age);
+      if (!Number.isInteger(age) || age < 21) throw new Error("Muse age must be a whole number of at least 21.");
+      const nationality = museForm.nationality.trim();
+      if (!nationality) throw new Error("Enter a nationality.");
+
+      const parseOptionalNumber = (value: string, label: string, minimum: number): number | null => {
+        if (!value.trim()) return null;
+        const parsed = Number(value);
+        if (!Number.isFinite(parsed) || parsed < minimum) {
+          throw new Error(`${label} must be at least ${minimum}.`);
+        }
+        return parsed;
+      };
+      const rating = museForm.rating.trim() ? Number(museForm.rating) : null;
+      if (rating !== null && (!Number.isFinite(rating) || rating < 0 || rating > 5)) {
+        throw new Error("Rating must be between 0 and 5.");
+      }
+      const hourlyRate = Number(museForm.hourlyRate);
+      if (!Number.isFinite(hourlyRate) || hourlyRate < 1) {
+        throw new Error("Hourly rate must be at least $1.");
+      }
+
+      const details = {
         fullname: museForm.fullname.trim(),
-        ...(museForm.age && { age: Number(museForm.age) }),
-        ...(museForm.gender && { gender: museForm.gender }),
-        ...(museForm.sexualPreference && { sexualPreference: museForm.sexualPreference }),
-        ...(museForm.tagline && { tagline: museForm.tagline }),
-        ...(museForm.caste && { caste: museForm.caste }),
-        ...(museForm.nationality && { nationality: museForm.nationality }),
-        ...(museForm.bookingPrice && { bookingPrice: Number(museForm.bookingPrice) }),
-        ...(museForm.overnightPrice && { overnightPrice: Number(museForm.overnightPrice) }),
-        ...(museForm.hourlyRate && { hourlyRate: Number(museForm.hourlyRate) }),
-        ...(rating !== undefined && { rating }),
-        ...(museForm.theme && { theme: museForm.theme }),
+        age,
+        nationality,
+        gender: museForm.gender.trim(),
+        sexualPreference: museForm.sexualPreference.trim(),
+        tagline: museForm.tagline.trim(),
+        caste: museForm.caste.trim(),
+        bookingPrice: parseOptionalNumber(museForm.bookingPrice, "Booking price", 1),
+        overnightPrice: parseOptionalNumber(museForm.overnightPrice, "Overnight price", 1),
+        hourlyRate,
+        rating,
+        theme: museForm.theme,
         categories: museForm.categories,
         tags: museForm.tags,
         boundaries: museForm.boundaries,
-        ...(media.some((item) => item.type === "image") && {
-          profileImage: media.find((item) => item.type === "image")?.url,
-        }),
-        media,
-        published: false,
-        createdAt: new Date().toISOString(),
       };
-      const id = crypto.randomUUID();
-      await setDocument("muses", id, muse, admin);
+
+      if (editingMuseId) {
+        const media = mediaFiles.length ? await uploadMedia(mediaFiles) : null;
+        const currentMuse = muses.find((muse) => muse.id === editingMuseId);
+        const changes = {
+          ...details,
+          ...(media && {
+            media,
+            profileImage: media.find((item) => item.type === "image")?.url ?? currentMuse?.profileImage ?? "",
+          }),
+        };
+        if (!await updateMuse(editingMuseId, changes)) return;
+      } else {
+        const media = await uploadMedia(mediaFiles);
+        const muse: Omit<MuseRecord, "id"> = {
+          ...details,
+          ...(media.find((item) => item.type === "image") && {
+            profileImage: media.find((item) => item.type === "image")?.url,
+          }),
+          media,
+          published: false,
+          createdAt: new Date().toISOString(),
+        };
+        const id = crypto.randomUUID();
+        await setDocument("muses", id, muse, admin);
+        await refresh();
+        setNotice("Muse profile created as unpublished.");
+      }
+
+      setEditingMuseId(null);
       setMuseForm(emptyMuse);
       setMediaFiles([]);
-      await refresh();
-      setNotice("Muse profile created as unpublished.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to create muse profile.");
+      setError(caught instanceof Error ? caught.message : "Unable to save muse profile.");
     } finally {
       setBusy(false);
     }
   }
 
-  async function updateMuse(id: string, changes: Record<string, unknown>) {
-    if (!admin) return;
+  async function updateMuse(id: string, changes: Record<string, unknown>): Promise<boolean> {
+    if (!admin) return false;
     setError("");
     setNotice("");
     try {
@@ -255,8 +326,10 @@ export default function AdminPage() {
       } else {
         setNotice("Muse updated.");
       }
+      return true;
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to update muse.");
+      return false;
     }
   }
 
@@ -429,19 +502,22 @@ export default function AdminPage() {
 
         <section className="mt-8 grid gap-8 xl:grid-cols-2">
           <section className="rounded-3xl border silk-border glass-boudoir p-6">
-            <h2 className="font-serif text-3xl">Create a muse</h2>
-            <p className="mt-1 text-xs text-muted-rose">Only the full name is required. New profiles start unpublished.</p>
-            <form onSubmit={createMuse} className="mt-5 space-y-4">
+            <h2 className="font-serif text-3xl">{editingMuseId ? "Edit muse details" : "Create a muse"}</h2>
+            <p className="mt-1 text-sm text-muted-rose">
+              Age and nationality are required and shown on client-facing profiles.
+              {editingMuseId ? " Leave the gallery upload empty to keep its current media." : " New profiles start unpublished."}
+            </p>
+            <form onSubmit={saveMuse} className="mt-5 space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <AdminField label="Full name *"><input required value={museForm.fullname} onChange={(e) => setMuseForm({ ...museForm, fullname: e.target.value })} className={inputStyle} /></AdminField>
-                <AdminField label="Age"><input min="21" type="number" value={museForm.age} onChange={(e) => setMuseForm({ ...museForm, age: e.target.value })} className={inputStyle} /></AdminField>
+                <AdminField label="Age *"><input required min="21" step="1" type="number" value={museForm.age} onChange={(e) => setMuseForm({ ...museForm, age: e.target.value })} className={inputStyle} /></AdminField>
                 <AdminField label="Gender"><select value={museForm.gender} onChange={(e) => setMuseForm({ ...museForm, gender: e.target.value })} className={inputStyle}><option value="">Select</option><option>Male</option><option>Female</option><option>Non-binary</option></select></AdminField>
                 <AdminField label="Sexual preference"><input value={museForm.sexualPreference} onChange={(e) => setMuseForm({ ...museForm, sexualPreference: e.target.value })} className={inputStyle} /></AdminField>
                 <AdminField label="Caste"><input value={museForm.caste} onChange={(e) => setMuseForm({ ...museForm, caste: e.target.value })} className={inputStyle} /></AdminField>
-                <AdminField label="Nationality"><input value={museForm.nationality} onChange={(e) => setMuseForm({ ...museForm, nationality: e.target.value })} className={inputStyle} /></AdminField>
-                <AdminField label="Booking price"><input min="0" type="number" value={museForm.bookingPrice} onChange={(e) => setMuseForm({ ...museForm, bookingPrice: e.target.value })} className={inputStyle} /></AdminField>
+                <AdminField label="Nationality *"><input required value={museForm.nationality} onChange={(e) => setMuseForm({ ...museForm, nationality: e.target.value })} className={inputStyle} /></AdminField>
+                <AdminField label="Booking price"><input min="1" step="0.01" type="number" value={museForm.bookingPrice} onChange={(e) => setMuseForm({ ...museForm, bookingPrice: e.target.value })} className={inputStyle} /></AdminField>
                 <AdminField label="Overnight price (USD)"><input min="1" step="0.01" type="number" value={museForm.overnightPrice} onChange={(e) => setMuseForm({ ...museForm, overnightPrice: e.target.value })} className={inputStyle} /></AdminField>
-                <AdminField label="Hourly rate"><input min="0" type="number" value={museForm.hourlyRate} onChange={(e) => setMuseForm({ ...museForm, hourlyRate: e.target.value })} className={inputStyle} /></AdminField>
+                <AdminField label="Hourly rate (USD) *"><input required min="1" step="0.01" type="number" value={museForm.hourlyRate} onChange={(e) => setMuseForm({ ...museForm, hourlyRate: e.target.value })} className={inputStyle} /></AdminField>
                 <AdminField label="Rating (0–5)"><input min="0" max="5" step="0.01" type="number" value={museForm.rating} onChange={(e) => setMuseForm({ ...museForm, rating: e.target.value })} className={inputStyle} /></AdminField>
                 <AdminField label="Theme"><select value={museForm.theme} onChange={(e) => setMuseForm({ ...museForm, theme: e.target.value })} className={inputStyle}><option value="">Select theme</option>{MUSE_THEMES.map((theme) => <option key={theme}>{theme}</option>)}</select></AdminField>
               </div>
@@ -449,19 +525,24 @@ export default function AdminPage() {
               <OptionPicker label="Categories" options={MUSE_CATEGORIES} values={museForm.categories} onChange={(categories) => setMuseForm({ ...museForm, categories })} />
               <OptionPicker label="Tags" options={MUSE_TAGS} values={museForm.tags} onChange={(tags) => setMuseForm({ ...museForm, tags })} />
               <OptionPicker label="Boundaries" options={MUSE_BOUNDARIES} values={museForm.boundaries} onChange={(boundaries) => setMuseForm({ ...museForm, boundaries })} />
-              <AdminField label={`Photos and videos (maximum 6 · ${mediaFiles.length} selected)`}>
+              <AdminField label={`${editingMuseId ? "Replace gallery" : "Photos and videos"} (maximum 6 · ${mediaFiles.length} selected)`}>
                 <input type="file" accept="image/*,video/*" multiple onChange={(event) => {
                   const selected = Array.from(event.target.files ?? []);
                   if (selected.length > 6) {
                     setError("Choose no more than six photos and videos.");
-                    setMediaFiles(selected.slice(0, 6));
+                    setMediaFiles(selected);
                   } else {
                     setError("");
                     setMediaFiles(selected);
                   }
                 }} className={inputStyle} />
               </AdminField>
-              <button disabled={busy} className="rounded-full bg-linear-to-r from-crimson to-scarlet px-6 py-3 text-xs font-semibold uppercase tracking-wider text-white disabled:opacity-50">{busy ? "Uploading and saving..." : "Create unpublished muse"}</button>
+              <div className="flex flex-wrap gap-3">
+                <button disabled={busy} className="rounded-full bg-linear-to-r from-crimson to-scarlet px-6 py-3 text-sm font-bold text-white disabled:opacity-50">
+                  {busy ? "Uploading and saving..." : editingMuseId ? "Save muse changes" : "Create unpublished muse"}
+                </button>
+                {editingMuseId && <button type="button" disabled={busy} onClick={cancelMuseEdit} className="rounded-full border silk-border px-6 py-3 text-sm font-semibold text-muted-rose disabled:opacity-50">Cancel edit</button>}
+              </div>
             </form>
           </section>
 
@@ -471,8 +552,14 @@ export default function AdminPage() {
               <div className="mt-4 max-h-105 space-y-3 overflow-y-auto pr-1">
                 {muses.map((muse) => <article key={muse.id} className="rounded-2xl border silk-border bg-obsidian/50 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div><h3 className="font-serif text-xl">{muse.fullname}</h3><p className="text-xs text-muted-rose">{muse.gender || "Gender not set"} · {muse.published ? "Published" : "Unpublished"} · ★ {muse.rating ?? "—"}</p></div>
+                    <div>
+                      <h3 className="font-serif text-xl">{muse.fullname}</h3>
+                      <p className="text-sm text-muted-rose">
+                        Age {muse.age ?? "not set"} · {muse.nationality || "Nationality not set"} · {muse.gender || "Gender not set"} · {muse.published ? "Published" : "Unpublished"} · ★ {muse.rating ?? "—"}
+                      </p>
+                    </div>
                     <div className="flex flex-wrap gap-2">
+                      <button onClick={() => editMuse(muse)} className="rounded-full border silk-border px-3 py-1.5 text-sm font-semibold text-champagne">Edit details</button>
                       <button onClick={() => void updateMuse(muse.id, { published: !muse.published })} className="rounded-full border silk-border px-3 py-1.5 text-xs text-champagne">{muse.published ? "Unpublish" : "Publish"}</button>
                       <button onClick={() => void deleteMuse(muse)} className="rounded-full border border-scarlet/40 px-3 py-1.5 text-xs text-blush">Delete</button>
                     </div>

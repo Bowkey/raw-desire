@@ -74,7 +74,7 @@ export function ModelPortraitArt({
       className={`relative h-full w-full overflow-hidden bg-linear-to-br ${palette.bg}`}
       aria-label={`${name} editorial portrait`}
       style={imageUrl ? {
-        backgroundImage: `linear-gradient(0deg, rgba(7,3,5,.88), rgba(7,3,5,.08)), url("${imageUrl}")`,
+        backgroundImage: `linear-gradient(0deg, rgba(251,247,245,.94), rgba(251,247,245,.04)), url("${imageUrl}")`,
         backgroundPosition: "center",
         backgroundSize: "cover",
       } : undefined}

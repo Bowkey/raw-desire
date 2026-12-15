@@ -39,7 +39,7 @@ export default function DashboardPage() {
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [search, setSearch] = useState("");
   const [genderFilter, setGenderFilter] = useState("all");
-  const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
+  const [activeTab, setActiveTab] = useState<DashboardTab>("discover");
   const [menuOpen, setMenuOpen] = useState(false);
   const [bookingModel, setBookingModel] = useState<ModelProfile | null>(null);
   const [error, setError] = useState("");
@@ -585,12 +585,14 @@ function MuseCard({
         className="group relative flex h-60 items-end bg-cover bg-center p-5"
         style={{
           backgroundImage: muse.profileImage
-            ? `linear-gradient(0deg,rgba(7,3,5,.92),rgba(7,3,5,.05)),url("${muse.profileImage}")`
-            : "linear-gradient(135deg,#3b0d20,#14060b)",
+            ? `linear-gradient(0deg,rgba(251,247,245,.94),rgba(251,247,245,.06)),url("${muse.profileImage}")`
+            : "linear-gradient(135deg,#f7eef0,#eedde2)",
         }}
       >
         <div>
-          <p className="text-sm uppercase tracking-wider text-champagne">{muse.nationality || muse.caste || "Verified muse"}</p>
+          <p className="text-sm font-bold uppercase tracking-wide text-champagne">
+            {muse.nationality || "Nationality not listed"} · Age {muse.age ?? "not listed"}
+          </p>
           <h3 className="font-serif text-3xl text-blush transition-colors group-hover:text-champagne">{muse.fullname}</h3>
           <p className="mt-1 text-sm text-muted-rose">View profile →</p>
         </div>

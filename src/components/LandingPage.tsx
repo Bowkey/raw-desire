@@ -232,7 +232,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
 
                   <div className="absolute inset-x-0 bottom-0 p-6 bg-linear-to-t from-obsidian via-obsidian/85 to-transparent">
                     <div className="text-[11px] uppercase tracking-[0.22em] text-champagne">
-                      {featuredModel.city} • Instant Room Open
+                      Nationality: {featuredModel.nationality || "Not listed"} · Age: {featuredModel.age ?? "Not listed"}
                     </div>
                     <h2 className="mt-1 font-serif text-3xl text-blush">
                       <Link
@@ -409,8 +409,8 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                       </div>
 
                       <div className="absolute inset-x-0 bottom-0 p-5 bg-linear-to-t from-obsidian via-obsidian/70 to-transparent">
-                        <div className="text-[11px] uppercase tracking-[0.2em] text-champagne/85">
-                          {model.city}
+                        <div className="text-sm font-bold uppercase tracking-[0.12em] text-champagne">
+                          Nationality: {model.nationality || "Not listed"} · Age: {model.age ?? "Not listed"}
                         </div>
                         <h3 className="mt-0.5 font-serif text-3xl text-blush">
                           <Link

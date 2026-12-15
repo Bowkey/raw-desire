@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { MODELS } from "@/data/models";
+import { DEFAULT_HOURLY_RATE, MODELS } from "@/data/models";
 import { BookingModal } from "@/components/BookingModal";
 import {
   getDocument,
@@ -22,8 +22,9 @@ function fallbackMuse(id: string): MuseRecord | null {
   return {
     id: model.id,
     fullname: model.name,
+    age: model.age,
     tagline: model.tagline,
-    nationality: model.city,
+    nationality: model.nationality,
     rating: model.rating,
     bookingPrice: model.baseRate30Min,
     hourlyRate: model.hourlyRate,
@@ -154,13 +155,13 @@ export default function MusePage({ id }: { id: string }) {
                 className="min-h-90 bg-cover bg-center sm:min-h-120"
                 style={{
                   backgroundImage: muse.profileImage
-                    ? `linear-gradient(0deg,rgba(7,3,5,.34),rgba(7,3,5,.04)),url("${muse.profileImage}")`
-                    : "radial-gradient(circle at 50% 35%,rgba(185,28,60,.55),transparent 40%),linear-gradient(135deg,#3b0d20,#14060b)",
+                    ? `linear-gradient(0deg,rgba(251,247,245,.88),rgba(251,247,245,.02)),url("${muse.profileImage}")`
+                    : "radial-gradient(circle at 50% 35%,rgba(185,82,110,.25),transparent 40%),linear-gradient(135deg,#f7eef0,#fbf7f5)",
                 }}
               />
               <div className="flex flex-col justify-center p-6 sm:p-10 lg:p-12">
-                <p className="text-[11px] uppercase tracking-[0.24em] text-champagne">
-                  {muse.caste || "Verified muse"}{muse.nationality ? ` · ${muse.nationality}` : ""}
+                <p className="text-sm font-semibold uppercase tracking-[0.12em] text-champagne">
+                  {muse.caste || "Muse profile"} · Nationality: {muse.nationality || "Not listed"} · Age: {muse.age ?? "Not listed"}
                 </p>
                 <h1 className="mt-3 font-serif text-5xl sm:text-6xl">{muse.fullname}</h1>
                 <p className="mt-4 text-base leading-relaxed text-muted-rose">
@@ -181,6 +182,14 @@ export default function MusePage({ id }: { id: string }) {
                 </div>
 
                 <div className="mt-8 grid grid-cols-2 gap-3">
+                  <div className="rounded-2xl border silk-border bg-obsidian/50 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-rose">Nationality</p>
+                    <p className="mt-1 text-base font-semibold text-blush">{muse.nationality || "Not listed"}</p>
+                  </div>
+                  <div className="rounded-2xl border silk-border bg-obsidian/50 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-rose">Age</p>
+                    <p className="mt-1 text-base font-semibold text-blush">{muse.age ?? "Not listed"}</p>
+                  </div>
                   <div className="rounded-2xl border silk-border bg-obsidian/50 p-4">
                     <p className="text-[10px] uppercase tracking-wider text-muted-rose">Rating</p>
                     <p className="mt-1 font-serif text-2xl text-champagne">
@@ -271,12 +280,13 @@ export default function MusePage({ id }: { id: string }) {
                   </ul>
                 </div>
               )}
-              {muse.hourlyRate && (
-                <div className="rounded-2xl border silk-border glass-boudoir p-6">
-                  <p className="text-[11px] uppercase tracking-[0.2em] text-champagne">Extended sessions</p>
-                  <p className="mt-3 font-serif text-3xl text-blush">${muse.hourlyRate} <span className="text-lg text-muted-rose">/ hour</span></p>
-                </div>
-              )}
+              <div className="rounded-2xl border silk-border glass-boudoir p-6">
+                <p className="text-[11px] uppercase tracking-[0.2em] text-champagne">Hourly rate</p>
+                <p className="mt-3 font-serif text-3xl text-blush">
+                  ${typeof muse.hourlyRate === "number" && muse.hourlyRate > 0 ? muse.hourlyRate : DEFAULT_HOURLY_RATE}
+                  <span className="text-lg text-muted-rose"> / hour</span>
+                </p>
+              </div>
             </section>
           </>
         )}

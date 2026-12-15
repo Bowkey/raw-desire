@@ -59,6 +59,10 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
   const [createdBooking, setCreatedBooking] = useState<CreatedBooking | null>(null);
   const [bitcoinTxId, setBitcoinTxId] = useState("");
   const [bitcoinSubmitted, setBitcoinSubmitted] = useState(false);
+  const [bitcoinCopyFeedback, setBitcoinCopyFeedback] = useState<{
+    address: string;
+    success: boolean;
+  } | null>(null);
   const [bitcoinQuote, setBitcoinQuote] = useState<Omit<CreatedBooking, "id"> | null>(null);
   const [bitcoinQuoteKey, setBitcoinQuoteKey] = useState("");
   const [bitcoinQuoteError, setBitcoinQuoteError] = useState("");
@@ -281,6 +285,16 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
     }
   }
 
+  async function copyBitcoinAddress(address: string) {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable.");
+      await navigator.clipboard.writeText(address);
+      setBitcoinCopyFeedback({ address, success: true });
+    } catch {
+      setBitcoinCopyFeedback({ address, success: false });
+    }
+  }
+
   return (
     <div
       role="dialog"
@@ -407,6 +421,23 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                   <p className="mt-1 font-mono text-2xl text-champagne">{createdBooking.bitcoinAmount} BTC</p>
                   <p className="mt-1 text-xs text-muted-rose">Live quote: ${createdBooking.bitcoinUsdRate?.toLocaleString()} USD/BTC · quoted {createdBooking.bitcoinQuotedAt ? new Date(createdBooking.bitcoinQuotedAt).toLocaleString() : "—"}</p>
                   <p className="mt-3 break-all rounded-lg bg-black/30 p-3 font-mono text-xs text-blush">{createdBooking.bitcoinAddress}</p>
+                  {createdBooking.bitcoinAddress && <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const address = createdBooking.bitcoinAddress;
+                        if (address) void copyBitcoinAddress(address);
+                      }}
+                      className="rounded-full border border-champagne/40 px-4 py-2 text-sm font-semibold text-champagne hover:bg-champagne/10"
+                    >
+                      {bitcoinCopyFeedback?.address === createdBooking.bitcoinAddress && bitcoinCopyFeedback.success ? "Copied" : "Copy address"}
+                    </button>
+                    {bitcoinCopyFeedback?.address === createdBooking.bitcoinAddress && (
+                      <span role="status" aria-live="polite" className={`text-sm ${bitcoinCopyFeedback.success ? "text-champagne" : "text-scarlet"}`}>
+                        {bitcoinCopyFeedback.success ? "Bitcoin address copied." : "Copy failed. Select the address to copy it manually."}
+                      </span>
+                    )}
+                  </div>}
                   {createdBooking.bitcoinAddress && createdBooking.bitcoinAmount && <a
                     href={`bitcoin:${createdBooking.bitcoinAddress}?amount=${createdBooking.bitcoinAmount}`}
                     className="mt-3 inline-block text-xs text-champagne underline"
@@ -745,6 +776,23 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                             </p>
                           </div>
                           <p className="break-all rounded-lg bg-black/30 p-3 font-mono text-xs text-blush">{bitcoinQuote.bitcoinAddress}</p>
+                          {bitcoinQuote.bitcoinAddress && <div className="flex flex-wrap items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const address = bitcoinQuote.bitcoinAddress;
+                                if (address) void copyBitcoinAddress(address);
+                              }}
+                              className="rounded-full border border-champagne/40 px-4 py-2 text-sm font-semibold text-champagne hover:bg-champagne/10"
+                            >
+                              {bitcoinCopyFeedback?.address === bitcoinQuote.bitcoinAddress && bitcoinCopyFeedback.success ? "Copied" : "Copy address"}
+                            </button>
+                            {bitcoinCopyFeedback?.address === bitcoinQuote.bitcoinAddress && (
+                              <span role="status" aria-live="polite" className={`text-sm ${bitcoinCopyFeedback.success ? "text-champagne" : "text-scarlet"}`}>
+                                {bitcoinCopyFeedback.success ? "Bitcoin address copied." : "Copy failed. Select the address to copy it manually."}
+                              </span>
+                            )}
+                          </div>}
                           <p className="text-[11px] leading-relaxed text-muted-rose">
                             Preview only. Create the booking request before sending; the final payment instructions and quote will be shown next.
                           </p>

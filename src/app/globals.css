@@ -7,57 +7,69 @@
   --text-xs: 0.875rem;
   --text-xs--line-height: 1.25rem;
 
-  --color-obsidian: #130f12;
-  --color-velvet: #1c1519;
-  --color-oxblood: #30202a;
-  --color-crimson: #96536b;
-  --color-scarlet: #bd7188;
-  --color-champagne: #e8c9a5;
-  --color-blush: #fff5f1;
-  --color-muted-rose: #d1b6bd;
+  --color-obsidian: #fbf7f5;
+  --color-velvet: #f7eef0;
+  --color-oxblood: #eedde2;
+  --color-crimson: #8f3e55;
+  --color-scarlet: #b9526e;
+  --color-champagne: #805a3b;
+  --color-blush: #34252a;
+  --color-muted-rose: #715c63;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
-    background-color: #130f12;
-    color: #fff5f1;
+    background-color: #fbf7f5;
+    color: #34252a;
     font-size: 16px;
   }
 
   body {
-    background-color: #130f12;
-    color: #fff5f1;
+    background-color: #fbf7f5;
+    color: #34252a;
     overflow-x: hidden;
     line-height: 1.6;
+    font-weight: 500;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  button,
+  label {
+    font-weight: 600;
   }
 
   :focus-visible {
-    outline: 2px solid #e8c9a5;
+    outline: 2px solid #805a3b;
     outline-offset: 3px;
   }
 
   ::selection {
-    background-color: rgba(189, 113, 136, 0.4);
-    color: #fff5f1;
+    background-color: rgba(185, 82, 110, 0.22);
+    color: #34252a;
   }
 }
 
 .velvet-glow {
   background:
-    radial-gradient(60% 50% at 15% 15%, rgba(150, 83, 107, 0.2), transparent 70%),
-    radial-gradient(50% 45% at 85% 20%, rgba(92, 48, 66, 0.2), transparent 70%),
-    radial-gradient(45% 40% at 50% 80%, rgba(232, 201, 165, 0.08), transparent 75%);
+    radial-gradient(60% 50% at 15% 15%, rgba(214, 159, 174, 0.2), transparent 70%),
+    radial-gradient(50% 45% at 85% 20%, rgba(185, 82, 110, 0.1), transparent 70%),
+    radial-gradient(45% 40% at 50% 80%, rgba(232, 201, 165, 0.18), transparent 75%);
 }
 
 .silk-border {
-  border-color: rgba(232, 201, 165, 0.2);
+  border-color: rgba(128, 90, 59, 0.2);
 }
 
 .glass-boudoir {
-  background: linear-gradient(145deg, rgba(39, 27, 33, 0.9), rgba(19, 15, 18, 0.96));
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(247, 238, 240, 0.94));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 @keyframes pulseSlow {
