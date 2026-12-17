@@ -566,12 +566,22 @@ export default function AdminPage() {
             <form onSubmit={saveMuse} className="mt-5 space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <AdminField label="Full name *"><input required value={museForm.fullname} onChange={(e) => setMuseForm({ ...museForm, fullname: e.target.value })} className={inputStyle} /></AdminField>
-                <AdminField label="Age *"><input required min="21" step="1" type="number" value={museForm.age} onChange={(e) => setMuseForm({ ...museForm, age: e.target.value })} className={inputStyle} /></AdminField>
-                <AdminField label="Gender"><select value={museForm.gender} onChange={(e) => setMuseForm({ ...museForm, gender: e.target.value })} className={inputStyle}><option value="">Select</option><option>Male</option><option>Female</option><option>Non-binary</option></select></AdminField>
+                <AdminField label="Age *">
+                  <input required min="21" step="1" type="number" value={museForm.age} onChange={(e) => setMuseForm({ ...museForm, age: e.target.value })} className={inputStyle} />
+                </AdminField>
+                <AdminField label="Gender">
+                  <select value={museForm.gender} onChange={(e) => setMuseForm({ ...museForm, gender: e.target.value })} className={inputStyle}>
+                    <option>Female</option>
+                    <option>Male</option>
+                    <option>Other</option></select></AdminField>
                 <AdminField label="Sexual preference"><input value={museForm.sexualPreference} onChange={(e) => setMuseForm({ ...museForm, sexualPreference: e.target.value })} className={inputStyle} /></AdminField>
                 <AdminField label="Caste"><input value={museForm.caste} onChange={(e) => setMuseForm({ ...museForm, caste: e.target.value })} className={inputStyle} /></AdminField>
-                <AdminField label="Nationality *"><input required value={museForm.nationality} onChange={(e) => setMuseForm({ ...museForm, nationality: e.target.value })} className={inputStyle} /></AdminField>
-                <AdminField label="Booking price"><input min="1" step="0.01" type="number" value={museForm.bookingPrice} onChange={(e) => setMuseForm({ ...museForm, bookingPrice: e.target.value })} className={inputStyle} /></AdminField>
+                <AdminField label="Nationality *">
+                  <input required value={museForm.nationality} onChange={(e) => setMuseForm({ ...museForm, nationality: e.target.value })} className={inputStyle}/>
+                </AdminField>
+
+                <AdminField label="Booking price">
+                  <input min="1" step="0.01" type="number" value={museForm.bookingPrice} onChange={(e) => setMuseForm({ ...museForm, bookingPrice: e.target.value })} className={inputStyle} /></AdminField>
                 <AdminField label="Overnight price (USD)"><input min="1" step="0.01" type="number" value={museForm.overnightPrice} onChange={(e) => setMuseForm({ ...museForm, overnightPrice: e.target.value })} className={inputStyle} /></AdminField>
                 <AdminField label="Hourly rate (USD) *"><input required min="1" step="0.01" type="number" value={museForm.hourlyRate} onChange={(e) => setMuseForm({ ...museForm, hourlyRate: e.target.value })} className={inputStyle} /></AdminField>
                 <AdminField label="Rating (0–5)"><input min="0" max="5" step="0.01" type="number" value={museForm.rating} onChange={(e) => setMuseForm({ ...museForm, rating: e.target.value })} className={inputStyle} /></AdminField>
@@ -655,88 +665,88 @@ export default function AdminPage() {
             {bookings.map((booking) => {
               const submission = giftCardSubmissions[booking.id];
               return <article key={booking.id} className="rounded-2xl border silk-border bg-obsidian/50 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <p className="font-medium text-blush">{booking.museName} · {booking.bookingType === "overnight" ? "Overnight" : `${booking.durationMinutes} min session`}</p>
-                  <p className="mt-1 text-xs text-muted-rose">
-                    Meeting: {booking.meetingDate} at {booking.slot} · {booking.paymentMethod === "giftcard"
-                      ? `$${booking.paymentAmountDue ?? booking.estimatedTotal} USD gift card / $${booking.estimatedTotal} booking`
-                      : `$${booking.estimatedTotal} USD`} · {booking.paymentMethod} / {booking.paymentStatus}
-                  </p>
-                  {(booking.contactPhone || booking.contactEmail) && <p className="mt-1 text-xs text-muted-rose">Client contact: {[booking.contactPhone, booking.contactEmail].filter(Boolean).join(" · ")}</p>}
-                  {booking.hotelAddress && <p className="mt-1 break-words text-xs text-muted-rose">Hotel / meeting address: {booking.hotelAddress}</p>}
-                  <p className="mt-1 text-[11px] text-muted-rose">Client: {booking.clientUid} · Ref: {booking.id}</p>
-                  {booking.refundStatus && <p className="mt-2 text-sm text-champagne">
-                    Refund: {booking.refundStatus}{booking.refundRequestedAt ? ` · Requested ${new Date(booking.refundRequestedAt).toLocaleString()}` : ""}
-                  </p>}
-                  {booking.refundStatus === "requested" && <div className="mt-2 space-y-2">
-                    <p className="text-sm text-muted-rose">
-                      Process any refund with the original payment provider first. These controls only record the outcome.
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <p className="font-medium text-blush">{booking.museName} · {booking.bookingType === "overnight" ? "Overnight" : `${booking.durationMinutes} min session`}</p>
+                    <p className="mt-1 text-xs text-muted-rose">
+                      Meeting: {booking.meetingDate} at {booking.slot} · {booking.paymentMethod === "giftcard"
+                        ? `$${booking.paymentAmountDue ?? booking.estimatedTotal} USD gift card / $${booking.estimatedTotal} booking`
+                        : `$${booking.estimatedTotal} USD`} · {booking.paymentMethod} / {booking.paymentStatus}
                     </p>
-                    <div className="flex flex-wrap gap-2">
-                      {booking.paymentStatus === "paid" && <button
-                        onClick={() => void resolveRefundRequest(booking, "refunded")}
-                        className="rounded-full border border-champagne/40 px-4 py-2 text-xs text-champagne"
-                      >
-                        Mark refund sent
-                      </button>}
-                      <button
-                        onClick={() => void resolveRefundRequest(booking, "declined")}
-                        className="rounded-full border border-scarlet/40 px-4 py-2 text-xs text-blush"
-                      >
-                        Close request
-                      </button>
-                    </div>
-                  </div>}
-                  {booking.paymentMethod === "bitcoin" && <>
-                    <p className="mt-2 break-all text-xs text-champagne">BTC amount: {booking.bitcoinAmount ?? "—"} · TXID: {booking.bitcoinTxId ?? "Not submitted"}</p>
-                    <p className="mt-1 text-[11px] text-muted-rose">Quoted {booking.bitcoinQuotedAt ? new Date(booking.bitcoinQuotedAt).toLocaleString() : "—"} at ${booking.bitcoinUsdRate?.toLocaleString() ?? "—"} USD/BTC</p>
-                  </>}
-                  {booking.paymentMethod === "giftcard" && <>
-                    <p className="mt-2 text-xs text-champagne">
-                      Gift card: {getGiftCardBrandLabel(booking.giftCardBrand)} · rounded amount due: ${booking.paymentAmountDue ?? booking.estimatedTotal}
-                    </p>
-                    {booking.paymentStatus === "verification_pending" && <>
-                      <p className="mt-1 text-[11px] text-muted-rose">
-                        Verify the card and confirm its value covers the rounded amount before approving.
+                    {(booking.contactPhone || booking.contactEmail) && <p className="mt-1 text-xs text-muted-rose">Client contact: {[booking.contactPhone, booking.contactEmail].filter(Boolean).join(" · ")}</p>}
+                    {booking.hotelAddress && <p className="mt-1 break-words text-xs text-muted-rose">Hotel / meeting address: {booking.hotelAddress}</p>}
+                    <p className="mt-1 text-[11px] text-muted-rose">Client: {booking.clientUid} · Ref: {booking.id}</p>
+                    {booking.refundStatus && <p className="mt-2 text-sm text-champagne">
+                      Refund: {booking.refundStatus}{booking.refundRequestedAt ? ` · Requested ${new Date(booking.refundRequestedAt).toLocaleString()}` : ""}
+                    </p>}
+                    {booking.refundStatus === "requested" && <div className="mt-2 space-y-2">
+                      <p className="text-sm text-muted-rose">
+                        Process any refund with the original payment provider first. These controls only record the outcome.
                       </p>
-                      <button
-                        type="button"
-                        disabled={giftCardSubmissionLoadingId === booking.id}
-                        onClick={() => void loadGiftCardSubmission(booking)}
-                        className="mt-2 rounded-full border border-champagne/40 px-4 py-2 text-xs text-champagne disabled:opacity-50"
-                      >
-                        {giftCardSubmissionLoadingId === booking.id
-                          ? "Loading submission..."
-                          : submission ? "Refresh submission" : "View gift-card submission"}
-                      </button>
-                      {submission && <div className="mt-3 space-y-2 rounded-xl border silk-border bg-obsidian/70 p-3">
-                        <p className="text-xs text-muted-rose">
-                          Submitted {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString() : "—"}
-                        </p>
-                        {submission.code && <p className="break-all font-mono text-sm text-blush">Code: {submission.code}</p>}
-                        {submission.imageDataUrl && <Image
-                          src={submission.imageDataUrl}
-                          alt="Client-submitted gift-card image"
-                          width={700}
-                          height={450}
-                          unoptimized
-                          className="max-h-80 w-auto rounded-lg object-contain"
-                        />}
-                      </div>}
+                      <div className="flex flex-wrap gap-2">
+                        {booking.paymentStatus === "paid" && <button
+                          onClick={() => void resolveRefundRequest(booking, "refunded")}
+                          className="rounded-full border border-champagne/40 px-4 py-2 text-xs text-champagne"
+                        >
+                          Mark refund sent
+                        </button>}
+                        <button
+                          onClick={() => void resolveRefundRequest(booking, "declined")}
+                          className="rounded-full border border-scarlet/40 px-4 py-2 text-xs text-blush"
+                        >
+                          Close request
+                        </button>
+                      </div>
+                    </div>}
+                    {booking.paymentMethod === "bitcoin" && <>
+                      <p className="mt-2 break-all text-xs text-champagne">BTC amount: {booking.bitcoinAmount ?? "—"} · TXID: {booking.bitcoinTxId ?? "Not submitted"}</p>
+                      <p className="mt-1 text-[11px] text-muted-rose">Quoted {booking.bitcoinQuotedAt ? new Date(booking.bitcoinQuotedAt).toLocaleString() : "—"} at ${booking.bitcoinUsdRate?.toLocaleString() ?? "—"} USD/BTC</p>
                     </>}
-                  </>}
+                    {booking.paymentMethod === "giftcard" && <>
+                      <p className="mt-2 text-xs text-champagne">
+                        Gift card: {getGiftCardBrandLabel(booking.giftCardBrand)} · rounded amount due: ${booking.paymentAmountDue ?? booking.estimatedTotal}
+                      </p>
+                      {booking.paymentStatus === "verification_pending" && <>
+                        <p className="mt-1 text-[11px] text-muted-rose">
+                          Verify the card and confirm its value covers the rounded amount before approving.
+                        </p>
+                        <button
+                          type="button"
+                          disabled={giftCardSubmissionLoadingId === booking.id}
+                          onClick={() => void loadGiftCardSubmission(booking)}
+                          className="mt-2 rounded-full border border-champagne/40 px-4 py-2 text-xs text-champagne disabled:opacity-50"
+                        >
+                          {giftCardSubmissionLoadingId === booking.id
+                            ? "Loading submission..."
+                            : submission ? "Refresh submission" : "View gift-card submission"}
+                        </button>
+                        {submission && <div className="mt-3 space-y-2 rounded-xl border silk-border bg-obsidian/70 p-3">
+                          <p className="text-xs text-muted-rose">
+                            Submitted {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString() : "—"}
+                          </p>
+                          {submission.code && <p className="break-all font-mono text-sm text-blush">Code: {submission.code}</p>}
+                          {submission.imageDataUrl && <Image
+                            src={submission.imageDataUrl}
+                            alt="Client-submitted gift-card image"
+                            width={700}
+                            height={450}
+                            unoptimized
+                            className="max-h-80 w-auto rounded-lg object-contain"
+                          />}
+                        </div>}
+                      </>}
+                    </>}
+                  </div>
+                  {booking.paymentMethod === "bitcoin" && booking.paymentStatus === "verification_pending" && <div className="flex gap-2">
+                    <button onClick={() => void reviewBitcoinPayment(booking, true)} className="rounded-full border border-champagne/40 px-4 py-2 text-xs text-champagne">Verify payment</button>
+                    <button onClick={() => void reviewBitcoinPayment(booking, false)} className="rounded-full border border-scarlet/40 px-4 py-2 text-xs text-blush">Reject</button>
+                  </div>}
+                  {booking.paymentMethod === "giftcard" && booking.paymentStatus === "verification_pending" && <div className="flex gap-2">
+                    <button disabled={!submission} onClick={() => void reviewGiftCardPayment(booking, true)} className="rounded-full border border-champagne/40 px-4 py-2 text-xs text-champagne disabled:opacity-50">Verify payment</button>
+                    <button disabled={!submission} onClick={() => void reviewGiftCardPayment(booking, false)} className="rounded-full border border-scarlet/40 px-4 py-2 text-xs text-blush disabled:opacity-50">Reject</button>
+                  </div>}
                 </div>
-                {booking.paymentMethod === "bitcoin" && booking.paymentStatus === "verification_pending" && <div className="flex gap-2">
-                  <button onClick={() => void reviewBitcoinPayment(booking, true)} className="rounded-full border border-champagne/40 px-4 py-2 text-xs text-champagne">Verify payment</button>
-                  <button onClick={() => void reviewBitcoinPayment(booking, false)} className="rounded-full border border-scarlet/40 px-4 py-2 text-xs text-blush">Reject</button>
-                </div>}
-                {booking.paymentMethod === "giftcard" && booking.paymentStatus === "verification_pending" && <div className="flex gap-2">
-                  <button disabled={!submission} onClick={() => void reviewGiftCardPayment(booking, true)} className="rounded-full border border-champagne/40 px-4 py-2 text-xs text-champagne disabled:opacity-50">Verify payment</button>
-                  <button disabled={!submission} onClick={() => void reviewGiftCardPayment(booking, false)} className="rounded-full border border-scarlet/40 px-4 py-2 text-xs text-blush disabled:opacity-50">Reject</button>
-                </div>}
-              </div>
-            </article>;
+              </article>;
             })}
             {!bookings.length && <p className="text-sm text-muted-rose">No bookings have been submitted.</p>}
           </div>

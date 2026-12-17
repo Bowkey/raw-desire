@@ -488,8 +488,8 @@ export default function DashboardPage() {
                   </ProfileField>
                   <ProfileField label="Gender">
                     <select value={user.gender ?? ""} onChange={(event) => void updateProfile({ gender: event.target.value })} className={inputStyle}>
-                      <option value="male">Male</option>
                       <option value="female">Female</option>
+                      <option value="male">Male</option>
                       <option value="non-binary">Non-binary</option>
                     </select>
                   </ProfileField>
