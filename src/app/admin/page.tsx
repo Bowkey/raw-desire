@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { DEFAULT_HOURLY_RATE } from "@/data/models";
+import { DEFAULT_HOURLY_RATE, 
+  DEFAULT_NATIONALITY,
+  DEFAULT_SEXUAL_PREFERENCE, DEFAULT_CASTE
+} from "@/data/models";
 import { getGiftCardBrandLabel } from "@/lib/gift-card";
 import {
   deleteDocument,
@@ -62,11 +65,11 @@ interface MuseFormState {
 const emptyMuse: MuseFormState = {
   fullname: "",
   age: "",
-  gender: "",
-  sexualPreference: "",
+  gender: "Female",
+  sexualPreference: String(DEFAULT_SEXUAL_PREFERENCE),
   tagline: "",
-  caste: "",
-  nationality: "",
+  caste: String(DEFAULT_CASTE),
+  nationality: String(DEFAULT_NATIONALITY),
   bookingPrice: "",
   overnightPrice: "",
   rating: "",

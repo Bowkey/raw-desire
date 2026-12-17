@@ -14,7 +14,11 @@ export type MoodTheme =
   | "obsidian-ember"
   | "rose-bordeaux";
 
-export const DEFAULT_HOURLY_RATE = 50;
+export const DEFAULT_HOURLY_RATE = 70;
+export const DEFAULT_NATIONALITY = "United States";
+export const DEFAULT_SEXUAL_PREFERENCE = "Straight";
+export const DEFAULT_CASTE = "White";
+
 
 export interface ModelProfile {
   id: string;
