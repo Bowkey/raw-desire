@@ -154,11 +154,12 @@ export default function MusePage({ id }: { id: string }) {
               <div
                 role="img"
                 aria-label={`Portrait of ${muse.fullname}`}
-                className="min-h-90 bg-cover bg-center sm:min-h-120"
+                className="min-h-90 bg-cover sm:min-h-120"
                 style={{
                   backgroundImage: muse.profileImage
                     ? `linear-gradient(0deg,rgba(251,247,245,.88),rgba(251,247,245,.02)),url("${muse.profileImage}")`
                     : "radial-gradient(circle at 50% 35%,rgba(185,82,110,.25),transparent 40%),linear-gradient(135deg,#f7eef0,#fbf7f5)",
+                  backgroundPosition: "center 20%",
                 }}
               />
               <div className="flex flex-col justify-center p-6 sm:p-10 lg:p-12">
@@ -259,8 +260,11 @@ export default function MusePage({ id }: { id: string }) {
                         <div
                           role="img"
                           aria-label={`${muse.fullname} gallery photo ${index + 1}`}
-                          className="aspect-[4/5] w-full bg-cover bg-center transition-transform duration-500 group-hover:scale-[1.02]"
-                          style={{ backgroundImage: `url("${item.url}")` }}
+                          className="aspect-[4/5] w-full bg-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                          style={{
+                            backgroundImage: `url("${item.url}")`,
+                            backgroundPosition: "center 20%",
+                          }}
                         />
                       )}
                     </figure>

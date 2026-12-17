@@ -75,7 +75,7 @@ export function ModelPortraitArt({
       aria-label={`${name} editorial portrait`}
       style={imageUrl ? {
         backgroundImage: `linear-gradient(0deg, rgba(251,247,245,.94), rgba(251,247,245,.04)), url("${imageUrl}")`,
-        backgroundPosition: "center",
+        backgroundPosition: "center 20%",
         backgroundSize: "cover",
       } : undefined}
     >

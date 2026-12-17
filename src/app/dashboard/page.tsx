@@ -32,6 +32,7 @@ const TABS = [
 ] as const;
 
 type DashboardTab = (typeof TABS)[number]["id"];
+const MUSES_PER_PAGE = 13;
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -40,6 +41,7 @@ export default function DashboardPage() {
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [search, setSearch] = useState("");
   const [genderFilter, setGenderFilter] = useState("all");
+  const [musePage, setMusePage] = useState(0);
   const [activeTab, setActiveTab] = useState<DashboardTab>("discover");
   const [menuOpen, setMenuOpen] = useState(false);
   const [bookingModel, setBookingModel] = useState<ModelProfile | null>(null);
@@ -128,6 +130,12 @@ export default function DashboardPage() {
         muse.tagline?.toLocaleLowerCase().includes(term);
     });
   }, [genderFilter, muses, search]);
+
+  const totalMusePages = Math.ceil(filteredMuses.length / MUSES_PER_PAGE);
+  const visibleMuses = useMemo(
+    () => filteredMuses.slice(musePage * MUSES_PER_PAGE, (musePage + 1) * MUSES_PER_PAGE),
+    [filteredMuses, musePage],
+  );
 
   const favoriteMuses = useMemo(
     () => muses.filter((muse) => (user?.favorites ?? []).includes(muse.id)),
@@ -380,14 +388,20 @@ export default function DashboardPage() {
                 <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                   <input
                     value={search}
-                    onChange={(event) => setSearch(event.target.value)}
+                    onChange={(event) => {
+                      setSearch(event.target.value);
+                      setMusePage(0);
+                    }}
                     placeholder="Search name, mood, or caste"
                     aria-label="Search muses by name, mood, or caste"
                     className={inputStyle + " sm:min-w-64"}
                   />
                   <select
                     value={genderFilter}
-                    onChange={(event) => setGenderFilter(event.target.value)}
+                    onChange={(event) => {
+                      setGenderFilter(event.target.value);
+                      setMusePage(0);
+                    }}
                     aria-label="Filter muses by gender"
                     className={inputStyle}
                   >
@@ -399,18 +413,43 @@ export default function DashboardPage() {
                 </div>
               </div>
               {filteredMuses.length ? (
-                <MuseGrid
-                  muses={filteredMuses}
-                  favorites={user.favorites ?? []}
-                  onToggleFavorite={toggleFavorite}
-                  onBook={(muse) => setBookingModel(mapMuseToModel(muse))}
-                />
+                <>
+                  <MuseGrid
+                    muses={visibleMuses}
+                    favorites={user.favorites ?? []}
+                    onToggleFavorite={toggleFavorite}
+                    onBook={(muse) => setBookingModel(mapMuseToModel(muse))}
+                  />
+                  {totalMusePages > 1 && <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm text-muted-rose" aria-live="polite">
+                      Showing {musePage * MUSES_PER_PAGE + 1}–{Math.min((musePage + 1) * MUSES_PER_PAGE, filteredMuses.length)} of {filteredMuses.length} muses
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={musePage === 0}
+                        onClick={() => setMusePage((page) => page - 1)}
+                        className="rounded-full border silk-border px-4 py-2 text-sm text-muted-rose disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        disabled={musePage >= totalMusePages - 1}
+                        onClick={() => setMusePage((page) => page + 1)}
+                        className="rounded-full border border-champagne/40 px-4 py-2 text-sm font-semibold text-champagne disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Next 13 muses
+                      </button>
+                    </div>
+                  </div>}
+                </>
               ) : (
                 <EmptyState
                   title="No muses match those filters"
                   detail="Try another search or clear the gender filter to see more profiles."
                   action="Clear filters"
-                  onAction={() => { setSearch(""); setGenderFilter("all"); }}
+                  onAction={() => { setSearch(""); setGenderFilter("all"); setMusePage(0); }}
                 />
               )}
             </section>
@@ -583,11 +622,12 @@ function MuseCard({
       <Link
         href={`/muses/${encodeURIComponent(muse.id)}`}
         aria-label={`View ${muse.fullname}'s full muse profile`}
-        className="group relative flex h-60 items-end bg-cover bg-center p-5"
+        className="group relative flex h-60 items-end bg-cover p-5"
         style={{
           backgroundImage: muse.profileImage
             ? `linear-gradient(0deg,rgba(251,247,245,.94),rgba(251,247,245,.06)),url("${muse.profileImage}")`
             : "linear-gradient(135deg,#f7eef0,#eedde2)",
+          backgroundPosition: "center 20%",
         }}
       >
         <div>

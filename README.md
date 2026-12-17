@@ -81,7 +81,8 @@ stores profile metadata and media URLs.
   overnight start time), provide a phone number or email and a hotel/meeting
   address, pay through CCBill or Bitcoin, or submit a gift card for manual
   review, and request account deletion. The
-  client dashboard (`/dashboard`) has a side menu for the roster, favourites,
+  client dashboard (`/dashboard`) shows up to 13 muses per roster page and has
+  a side menu for the roster, favourites,
   booking requests, and account settings. Clients may request a refund before
   the scheduled meeting begins. Selecting a muse opens their full profile and
   published photo/video gallery at `/muses/{id}`.
