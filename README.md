@@ -46,10 +46,15 @@ stores profile metadata and media URLs.
 8. In Admin → Platform settings, set the Bitcoin address and optionally upload
    its QR image. Selecting Bitcoin in the booking form shows the receiving
    address, QR code, and a live BTC/USD amount preview. The final quote is
-   generated with the booking request. If CCBill checkout is not configured,
-   card payment is unavailable and clients are prompted to use Bitcoin. Clients
-   submit a transaction ID and an administrator must verify it before the
-   booking is confirmed.
+   generated with the booking request. The booking form offers CCBill when
+   configured, Bitcoin, and Apple/iTunes, Google Play, Amazon, or Steam gift
+   cards for manual review. Gift-card payments round up to the next
+   $100 (for example, $130 becomes $200 and $320 becomes $400). Clients may
+   submit a code or a JPEG, PNG, or WebP image up to 700 KB; the booking remains
+   pending until an administrator verifies the submission. Gift-card evidence
+   is stored in the admin-only `giftCardSubmissions` collection. Bitcoin
+   clients submit a transaction ID, which an administrator must verify before
+   the booking is confirmed.
 9. Start the app:
 
    ```sh
@@ -62,7 +67,7 @@ stores profile metadata and media URLs.
 - **Admin**: Creates and publishes muse profiles, sets ratings and platform
   settings (including Bitcoin payment details and public support contacts),
   manages hourly rates (default $37 USD for new or unset profiles), overnight
-  prices and client accounts, reviews Bitcoin payments and refund requests, and
+  prices and client accounts, reviews Bitcoin and gift-card payments and refund requests, and
   publishes announcements. Refunds are
   processed manually through the original payment provider or wallet; the
   dashboard records request and review status but does not transfer funds.
@@ -74,7 +79,8 @@ stores profile metadata and media URLs.
   search published muses by name or caste, filter by gender, save favourites,
   request session or overnight bookings for a desired date (including an
   overnight start time), provide a phone number or email and a hotel/meeting
-  address, pay through CCBill or Bitcoin, and request account deletion. The
+  address, pay through CCBill or Bitcoin, or submit a gift card for manual
+  review, and request account deletion. The
   client dashboard (`/dashboard`) has a side menu for the roster, favourites,
   booking requests, and account settings. Clients may request a refund before
   the scheduled meeting begins. Selecting a muse opens their full profile and

@@ -59,8 +59,10 @@ export interface BookingRecord {
   contactPhone?: string;
   contactEmail?: string;
   hotelAddress?: string;
-  paymentMethod: "ccbill" | "bitcoin";
+  paymentMethod: "ccbill" | "bitcoin" | "giftcard";
   paymentStatus: string;
+  paymentAmountDue?: number;
+  giftCardBrand?: string;
   bitcoinTxId?: string;
   bitcoinAddress?: string;
   bitcoinQrUrl?: string;

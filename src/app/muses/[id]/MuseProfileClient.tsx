@@ -55,6 +55,7 @@ export default function MusePage({ id }: { id: string }) {
         let profile: MuseRecord | null;
         if (isFirebaseConfigured) {
           profile = await getDocument<MuseRecord>("muses", id, null);
+          if (profile) profile = { ...profile, id };
           if (!profile?.published) profile = null;
         } else {
           profile = fallbackMuse(id);
@@ -125,6 +126,7 @@ export default function MusePage({ id }: { id: string }) {
       <div className="pointer-events-none fixed inset-0 velvet-glow" />
       <div className="relative z-10 mx-auto max-w-7xl">
         <BookingModal
+          key={bookingOpen ? muse?.id ?? "booking" : "closed"}
           model={bookingOpen && muse ? mapMuseToModel(muse) : null}
           onClose={() => setBookingOpen(false)}
         />

@@ -31,6 +31,13 @@ export function calculateBookingTotal(muse: BookingPriceMuse, input: BookingPric
   ));
 }
 
+export function roundUpToNextHundred(amount: number) {
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new Error("A valid amount is required for gift-card payment.");
+  }
+  return Math.ceil(amount / 100) * 100;
+}
+
 function validateTotal(total: number) {
   if (!Number.isFinite(total) || total > 100_000) {
     throw new Error("The booking price must not exceed $100,000 USD.");

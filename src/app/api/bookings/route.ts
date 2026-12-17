@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { calculateBookingTotal } from "@/lib/booking-pricing";
+import { calculateBookingTotal, roundUpToNextHundred } from "@/lib/booking-pricing";
 import { getBitcoinQuote } from "@/lib/bitcoin-price";
+import { isGiftCardBrand } from "@/lib/gift-card";
 import { getMeetingAt } from "@/lib/refund-policy";
 import {
   createFirestoreRecord,
@@ -23,7 +24,8 @@ interface CreateBookingBody {
   contactPhone?: string;
   contactEmail?: string;
   hotelAddress?: string;
-  paymentMethod?: "ccbill" | "bitcoin";
+  paymentMethod?: "ccbill" | "bitcoin" | "giftcard";
+  giftCardBrand?: string;
 }
 
 export async function POST(request: Request) {
@@ -38,8 +40,11 @@ export async function POST(request: Request) {
     if (!["session", "overnight"].includes(body.bookingType ?? "")) {
       return NextResponse.json({ error: "Choose a valid booking type." }, { status: 400 });
     }
-    if (!["ccbill", "bitcoin"].includes(body.paymentMethod ?? "")) {
+    if (!["ccbill", "bitcoin", "giftcard"].includes(body.paymentMethod ?? "")) {
       return NextResponse.json({ error: "Choose a valid payment method." }, { status: 400 });
+    }
+    if (body.paymentMethod === "giftcard" && !isGiftCardBrand(body.giftCardBrand)) {
+      return NextResponse.json({ error: "Choose a valid gift-card brand." }, { status: 400 });
     }
 
     const meetingDate = body.meetingDate;
@@ -91,7 +96,7 @@ export async function POST(request: Request) {
     }
 
     const bookingType = body.bookingType as "session" | "overnight";
-    const paymentMethod = body.paymentMethod as "ccbill" | "bitcoin";
+    const paymentMethod = body.paymentMethod as "ccbill" | "bitcoin" | "giftcard";
     const format = bookingType === "overnight" ? "overnight" : body.format;
     const durationMinutes = bookingType === "overnight" ? 0 : body.durationMinutes;
     const slot = typeof body.slot === "string" ? body.slot.trim().slice(0, 80) : "";
@@ -121,6 +126,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid booking price." }, { status: 400 });
     }
 
+    const paymentAmountDue = paymentMethod === "giftcard"
+      ? roundUpToNextHundred(estimatedTotal)
+      : estimatedTotal;
     const bookingId = randomUUID();
     const now = new Date().toISOString();
     const booking: Record<string, unknown> = {
@@ -136,6 +144,8 @@ export async function POST(request: Request) {
       ...(contactEmail && { contactEmail }),
       hotelAddress,
       estimatedTotal,
+      paymentAmountDue,
+      ...(paymentMethod === "giftcard" && { giftCardBrand: body.giftCardBrand }),
       bookingType,
       meetingDate: body.meetingDate,
       ...(meetingAt && { meetingAt }),
@@ -167,6 +177,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       bookingId,
       estimatedTotal,
+      paymentAmountDue,
       bitcoinAmount: booking.bitcoinAmount,
       bitcoinAddress: booking.bitcoinAddress,
       bitcoinQrUrl: booking.bitcoinQrUrl,

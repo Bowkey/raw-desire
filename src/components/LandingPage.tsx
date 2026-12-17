@@ -184,11 +184,12 @@ export function LandingPage({ currentYear }: LandingPageProps) {
               </div>
 
               {/* Trust Pillars */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t silk-border">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 pt-6 border-t silk-border">
                 {[
                   { value: "21+", label: "Adults only" },
                   { value: "Card", label: "CCBill checkout" },
                   { value: "Bitcoin", label: "Manual review" },
+                  { value: "Gift cards", label: "Manual review" },
                   { value: "Before meeting", label: "Refund requests" },
                 ].map((stat) => (
                   <div key={stat.label}>
@@ -514,8 +515,8 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                 {
                   number: "03",
                   title: "Payment Methods",
-                  subtitle: "CCBill when enabled or Bitcoin",
-                  desc: "Card checkout is available when CCBill is configured. Bitcoin payments are manual and require an administrator to review the transaction ID.",
+                  subtitle: "CCBill, Bitcoin, or gift card",
+                  desc: "Gift cards from Apple/iTunes, Google Play, Amazon, or Steam are rounded up to the next $100 and require an administrator to verify a code or card photo.",
                 },
               ].map((item) => (
                 <div
@@ -596,6 +597,10 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                 {
                   title: "Bitcoin Payments",
                   body: "The wallet address, quote and transaction ID may be stored with your booking for manual payment review. Blockchain transactions are public and cannot be reversed by Raw Desire.",
+                },
+                {
+                  title: "Gift-card Submissions",
+                  body: "A submitted gift-card code or photo is stored in a private Firestore record and can only be viewed by administrators for payment verification.",
                 },
                 {
                   title: "Data Questions",
@@ -733,7 +738,8 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                 Submitting a request does not automatically cancel the booking or send funds. If payment
                 was collected and a refund is approved, an administrator processes it through the payment
                 provider or wallet. Bitcoin refunds require a separate transfer; Bitcoin transactions
-                cannot be reversed.
+                cannot be reversed. Gift-card refunds are handled manually and depend on the card
+                issuer’s terms.
               </p>
               <p>
                 A request submitted before the meeting remains eligible for review even if the review

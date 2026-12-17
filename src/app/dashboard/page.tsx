@@ -21,6 +21,7 @@ import {
 import type { ModelProfile } from "@/data/models";
 import { SupportContactLinks, type SupportContactDetails } from "@/components/SupportContactLinks";
 import { canRequestRefund } from "@/lib/refund-policy";
+import { getGiftCardBrandLabel } from "@/lib/gift-card";
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -644,12 +645,17 @@ function BookingRow({
         {(booking.contactPhone || booking.contactEmail) && <p className="mt-1 text-sm text-muted-rose">Contact: {[booking.contactPhone, booking.contactEmail].filter(Boolean).join(" · ")}</p>}
         {booking.hotelAddress && <p className="mt-1 break-words text-sm text-muted-rose">Meeting address: {booking.hotelAddress}</p>}
         <p className="mt-1 text-sm text-muted-rose">
-          Payment: {booking.paymentMethod || "—"} · {booking.paymentStatus || "—"}
+          Payment: {booking.paymentMethod === "giftcard"
+            ? `${getGiftCardBrandLabel(booking.giftCardBrand)} gift card`
+            : booking.paymentMethod || "—"} · {booking.paymentStatus || "—"}
           {booking.paymentMethod === "bitcoin" && booking.bitcoinTxId ? ` · TXID ${booking.bitcoinTxId}` : ""}
         </p>
       </div>
       <div className="space-y-2 text-right">
-        <p className="text-sm text-champagne">${booking.estimatedTotal} USD</p>
+        <p className="text-sm text-champagne">
+          ${booking.estimatedTotal} USD booking
+          {booking.paymentMethod === "giftcard" && ` · $${booking.paymentAmountDue ?? booking.estimatedTotal} gift card`}
+        </p>
         <span className="mt-1 inline-flex rounded-full border border-champagne/25 bg-champagne/10 px-2.5 py-1 text-xs uppercase tracking-wider text-champagne">
           {booking.status}
         </span>

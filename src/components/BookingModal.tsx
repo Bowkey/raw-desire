@@ -6,11 +6,14 @@ import Image from "next/image";
 import { DURATIONS, SESSION_FORMATS, type ModelProfile } from "@/data/models";
 import { ModelPortraitArt } from "./ModelPortraitArt";
 import { getSession } from "@/lib/firebase";
-import { calculateBookingTotal } from "@/lib/booking-pricing";
+import { calculateBookingTotal, roundUpToNextHundred } from "@/lib/booking-pricing";
+import { GIFT_CARD_BRANDS, getGiftCardBrandLabel, isGiftCardBrand, type GiftCardBrand } from "@/lib/gift-card";
 
 interface CreatedBooking {
   id: string;
   estimatedTotal: number;
+  paymentAmountDue?: number;
+  giftCardBrand?: GiftCardBrand;
   bitcoinAmount?: string;
   bitcoinAddress?: string;
   bitcoinQrUrl?: string;
@@ -21,6 +24,7 @@ interface CreatedBooking {
 interface BookingCreationResponse {
   bookingId?: string;
   estimatedTotal?: number;
+  paymentAmountDue?: number;
   bitcoinAmount?: string;
   bitcoinAddress?: string;
   bitcoinQrUrl?: string;
@@ -47,7 +51,12 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
   const [cardPaymentAvailable, setCardPaymentAvailable] = useState<boolean | null>(null);
   const [paymentOptionsError, setPaymentOptionsError] = useState("");
   const [meetingDate, setMeetingDate] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"ccbill" | "bitcoin">("ccbill");
+  const [paymentMethod, setPaymentMethod] = useState<"ccbill" | "bitcoin" | "giftcard">("ccbill");
+  const [giftCardBrand, setGiftCardBrand] = useState<GiftCardBrand>("apple");
+  const [giftCardSubmissionMode, setGiftCardSubmissionMode] = useState<"code" | "image">("code");
+  const [giftCardCode, setGiftCardCode] = useState("");
+  const [giftCardImage, setGiftCardImage] = useState<File | null>(null);
+  const [giftCardSubmitted, setGiftCardSubmitted] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<string>(
     model?.slots[0] ?? "22:30"
   );
@@ -67,6 +76,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
   const [bitcoinQuoteKey, setBitcoinQuoteKey] = useState("");
   const [bitcoinQuoteError, setBitcoinQuoteError] = useState("");
   const [bitcoinQuoteErrorKey, setBitcoinQuoteErrorKey] = useState("");
+  const [bitcoinQuoteAttempt, setBitcoinQuoteAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [bookingError, setBookingError] = useState("");
   const modelId = model?.id;
@@ -98,8 +108,8 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
         if (!active) return;
         setCardPaymentAvailable(false);
         setPaymentOptionsError(error instanceof Error
-          ? `${error.message} Please use Bitcoin if it is available.`
-          : "Card payment availability could not be confirmed. Please use Bitcoin if it is available.");
+          ? `${error.message} Please use Bitcoin or a gift card if available.`
+          : "Card payment availability could not be confirmed. Please use Bitcoin or a gift card.");
         setPaymentMethod("bitcoin");
       }
     }
@@ -109,45 +119,73 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
   }, []);
 
   useEffect(() => {
-    if (!modelId || paymentMethod !== "bitcoin") return;
-    let active = true;
+    if (paymentMethod !== "bitcoin") return;
+    if (!modelId) return;
 
-    async function loadBitcoinQuote() {
-      try {
-        const user = await getSession();
-        if (!user || user.role !== "client" || user.status !== "active") {
-          throw new Error("Sign in with an active client account to view Bitcoin payment details.");
-        }
-        const response = await fetch("/api/payments/bitcoin/quote", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${user.idToken}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            museId: modelId,
-            bookingType,
-            format: formatId,
-            durationMinutes,
-          }),
-        });
-        const result = await response.json() as BitcoinQuoteResponse;
-        if (!response.ok || typeof result.estimatedTotal !== "number") {
-          throw new Error(result.error ?? "Unable to load Bitcoin payment details.");
-        }
+    let active = true;
+    const controller = new AbortController();
+    let timeoutId: number | undefined;
+
+    const timeout = new Promise<never>((_, reject) => {
+      timeoutId = window.setTimeout(() => {
+        controller.abort();
+        reject(new Error("Bitcoin payment details took too long to load. Check your connection and try again."));
+      }, 15_000);
+    });
+
+    async function loadBitcoinQuote(): Promise<BitcoinQuoteResponse> {
+      const user = await getSession();
+      if (!user || user.role !== "client" || user.status !== "active") {
+        throw new Error("Sign in with an active client account to view Bitcoin payment details.");
+      }
+      const response = await fetch("/api/payments/bitcoin/quote", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${user.idToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          museId: modelId,
+          bookingType,
+          format: formatId,
+          durationMinutes,
+        }),
+        signal: controller.signal,
+      });
+      const result = await response.json() as BitcoinQuoteResponse;
+      if (
+        !response.ok
+        || typeof result.estimatedTotal !== "number"
+        || typeof result.bitcoinAddress !== "string"
+        || !result.bitcoinAddress.trim()
+        || typeof result.bitcoinAmount !== "string"
+      ) {
+        throw new Error(result.error ?? "The Bitcoin wallet address or live quote is unavailable.");
+      }
+      return result;
+    }
+
+    void Promise.race([loadBitcoinQuote(), timeout])
+      .then((result) => {
         if (!active) return;
         setBitcoinQuote(result);
         setBitcoinQuoteKey(bitcoinQuoteRequestKey);
-      } catch (error) {
+      })
+      .catch((error: unknown) => {
         if (!active) return;
         setBitcoinQuoteError(error instanceof Error ? error.message : "Unable to load Bitcoin payment details.");
         setBitcoinQuoteErrorKey(bitcoinQuoteRequestKey);
-      }
-    }
+      })
+      .finally(() => {
+        if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      });
 
-    void loadBitcoinQuote();
-    return () => { active = false; };
-  }, [modelId, paymentMethod, bookingType, durationMinutes, formatId, bitcoinQuoteRequestKey]);
+    return () => {
+      active = false;
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [modelId, paymentMethod, bookingType, durationMinutes, formatId, bitcoinQuoteRequestKey, bitcoinQuoteAttempt]);
 
   if (!model) return null;
 
@@ -157,6 +195,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
     DURATIONS.find((d) => d.minutes === durationMinutes) ?? DURATIONS[1];
 
   let estimatedTotal: number | null = null;
+  let giftCardAmountDue: number | null = null;
   let pricingError = "";
   try {
     estimatedTotal = calculateBookingTotal(
@@ -167,6 +206,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
         format: activeFormat.id,
       },
     );
+    giftCardAmountDue = roundUpToNextHundred(estimatedTotal);
   } catch (error) {
     pricingError = error instanceof Error ? error.message : "Unable to calculate the booking price.";
   }
@@ -212,6 +252,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
         contactEmail,
         hotelAddress,
         paymentMethod,
+        ...(paymentMethod === "giftcard" && { giftCardBrand }),
         }),
       });
       const result = await response.json() as BookingCreationResponse;
@@ -221,6 +262,8 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
       const booking: CreatedBooking = {
         id: result.bookingId,
         estimatedTotal: result.estimatedTotal ?? 0,
+        paymentAmountDue: result.paymentAmountDue,
+        ...(paymentMethod === "giftcard" && { giftCardBrand }),
         bitcoinAmount: result.bitcoinAmount,
         bitcoinAddress: result.bitcoinAddress,
         bitcoinQrUrl: result.bitcoinQrUrl,
@@ -280,6 +323,45 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
       setBitcoinSubmitted(true);
     } catch (error) {
       setBookingError(error instanceof Error ? error.message : "Unable to submit the transaction ID.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitGiftCardSubmission(event: React.FormEvent) {
+    event.preventDefault();
+    if (!createdBooking) return;
+    setBusy(true);
+    setBookingError("");
+    try {
+      const user = await getSession();
+      if (!user || user.role !== "client" || user.status !== "active") {
+        router.push("/auth");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.set("bookingId", createdBooking.id);
+      if (giftCardSubmissionMode === "code") {
+        formData.set("code", giftCardCode.trim());
+      } else if (giftCardImage) {
+        formData.set("image", giftCardImage);
+      }
+
+      const response = await fetch("/api/bookings/gift-card-submission", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${user.idToken}` },
+        body: formData,
+      });
+      const result = await response.json() as { success?: boolean; error?: string };
+      if (!response.ok || !result.success) {
+        throw new Error(result.error ?? "Unable to submit the gift-card details.");
+      }
+      setGiftCardCode("");
+      setGiftCardImage(null);
+      setGiftCardSubmitted(true);
+    } catch (error) {
+      setBookingError(error instanceof Error ? error.message : "Unable to submit the gift-card details.");
     } finally {
       setBusy(false);
     }
@@ -368,12 +450,18 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                 <span className="mx-auto inline-flex items-center gap-2 rounded-full border border-champagne/40 bg-champagne/10 px-4 py-1 text-[11px] uppercase tracking-[0.22em] text-champagne">
                   {paymentMethod === "bitcoin"
                     ? bitcoinSubmitted ? "Payment Submitted for Review" : "Bitcoin Payment Instructions"
-                    : "Booking Payment"}
+                    : paymentMethod === "giftcard"
+                      ? giftCardSubmitted ? "Gift Card Submitted for Review" : "Gift Card Payment"
+                      : "Booking Payment"}
                 </span>
                 <h4 className="mt-5 font-serif text-3xl italic text-blush">
                   {paymentMethod === "bitcoin"
                     ? bitcoinSubmitted ? "Your transaction is being reviewed." : `Complete payment for ${model.name}.`
-                    : `Continue securely with CCBill.`}
+                    : paymentMethod === "giftcard"
+                      ? giftCardSubmitted
+                        ? "Your gift card is awaiting review."
+                        : `Submit your ${getGiftCardBrandLabel(createdBooking.giftCardBrand)}.`
+                      : "Continue securely with CCBill."}
                 </h4>
                 <p className="mt-3 text-sm text-muted-rose max-w-md mx-auto">
                   Meeting requested for <span className="text-blush font-medium">{meetingDate}</span> at{" "}
@@ -399,11 +487,17 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                     <span className="text-blush">{activeFormat.label} · {activeDuration.label}</span>
                   </div>}
                   <div className="flex justify-between text-xs pt-2 border-t silk-border">
-                    <span className="text-muted-rose">Total due</span>
+                    <span className="text-muted-rose">{paymentMethod === "giftcard" ? "Booking total" : "Total due"}</span>
                     <span className="text-champagne font-semibold">
                       ${createdBooking.estimatedTotal} USD
                     </span>
                   </div>
+                  {paymentMethod === "giftcard" && <div className="flex justify-between text-xs">
+                    <span className="text-muted-rose">Gift-card amount due</span>
+                    <span className="text-champagne font-semibold">
+                      ${createdBooking.paymentAmountDue ?? roundUpToNextHundred(createdBooking.estimatedTotal)} USD
+                    </span>
+                  </div>}
                 </div>
 
                 {bookingError && <p role="alert" className="mx-auto mt-4 max-w-md rounded-xl border border-scarlet/40 bg-crimson/20 p-3 text-xs text-blush">{bookingError}</p>}
@@ -461,6 +555,68 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                 </div>}
 
                 {paymentMethod === "bitcoin" && bitcoinSubmitted && <p className="mt-4 text-xs text-muted-rose">The administrator will verify the transaction before confirming your booking.</p>}
+
+                {paymentMethod === "giftcard" && !giftCardSubmitted && <form
+                  onSubmit={(event) => void submitGiftCardSubmission(event)}
+                  className="mx-auto mt-5 w-full max-w-md space-y-3 rounded-2xl border silk-border bg-obsidian/60 p-4 text-left"
+                >
+                  <p className="text-xs leading-relaxed text-muted-rose">
+                    Submit an unused {getGiftCardBrandLabel(createdBooking.giftCardBrand)} card code or a clear photo. Gift-card payments stay pending until an administrator verifies them.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setGiftCardSubmissionMode("code")}
+                      className={`rounded-lg border px-3 py-2 text-sm ${giftCardSubmissionMode === "code" ? "border-champagne text-champagne" : "silk-border text-muted-rose"}`}
+                    >
+                      Enter code
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGiftCardSubmissionMode("image")}
+                      className={`rounded-lg border px-3 py-2 text-sm ${giftCardSubmissionMode === "image" ? "border-champagne text-champagne" : "silk-border text-muted-rose"}`}
+                    >
+                      Upload photo
+                    </button>
+                  </div>
+                  {giftCardSubmissionMode === "code" ? (
+                    <label className="block text-xs text-muted-rose" htmlFor="gift-card-code">
+                      Gift-card code
+                      <input
+                        id="gift-card-code"
+                        required
+                        minLength={4}
+                        maxLength={256}
+                        autoComplete="off"
+                        value={giftCardCode}
+                        onChange={(event) => setGiftCardCode(event.target.value)}
+                        className="mt-1 w-full rounded-xl border silk-border bg-obsidian/75 px-3 py-2.5 text-sm text-blush focus:border-champagne/50 focus:outline-none"
+                      />
+                    </label>
+                  ) : (
+                    <label className="block text-xs text-muted-rose" htmlFor="gift-card-image">
+                      Card photo (JPEG, PNG, or WebP; up to 700 KB)
+                      <input
+                        id="gift-card-image"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        required
+                        onChange={(event) => setGiftCardImage(event.target.files?.[0] ?? null)}
+                        className="mt-1 block w-full text-sm text-blush file:mr-3 file:rounded-full file:border-0 file:bg-champagne/15 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-champagne"
+                      />
+                    </label>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={busy || (giftCardSubmissionMode === "code" ? giftCardCode.trim().length < 4 : !giftCardImage || giftCardImage.size > 700 * 1024)}
+                    className="w-full rounded-full border border-champagne/40 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-champagne disabled:opacity-50"
+                  >
+                    {busy ? "Submitting..." : "Submit gift card for review"}
+                  </button>
+                </form>}
+                {paymentMethod === "giftcard" && giftCardSubmitted && <p className="mx-auto mt-4 max-w-md text-xs text-muted-rose">
+                  Your booking remains pending while an administrator verifies the gift card. Do not send the same code for another purchase.
+                </p>}
 
                 {paymentMethod === "ccbill" && <div className="mx-auto mt-5 max-w-md">
                   <p className="text-xs text-muted-rose">You will be redirected to CCBill’s secure checkout. Your booking is confirmed after the payment notification is verified.</p>
@@ -719,10 +875,11 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
 
                 <div>
                   <label className="block text-xs uppercase tracking-wider text-muted-rose mb-2">Payment method</label>
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid gap-2 sm:grid-cols-3">
                     {([
                       ["ccbill", "Credit / debit card", "Secure hosted checkout"],
                       ["bitcoin", "Bitcoin", "Live BTC/USD quote · admin verified"],
+                      ["giftcard", "Gift card", "Apple/iTunes · Google Play · Amazon · Steam"],
                     ] as const).map(([method, label, detail]) => <button
                       key={method}
                       type="button"
@@ -744,8 +901,26 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                   </div>
                   {cardPaymentAvailable === false && (
                     <p role="status" className="mt-2 text-xs text-champagne">
-                      {paymentOptionsError || "Card payment is not set up. Please use the Bitcoin method instead."}
+                      {paymentOptionsError || "Card payment is not set up. Please use Bitcoin or a gift card instead."}
                     </p>
+                  )}
+                  {paymentMethod === "giftcard" && (
+                    <div className="mt-3 rounded-2xl border silk-border bg-obsidian/60 p-4 text-left">
+                      <label htmlFor="gift-card-brand" className="block text-xs text-muted-rose">Gift-card brand</label>
+                      <select
+                        id="gift-card-brand"
+                        value={giftCardBrand}
+                        onChange={(event) => {
+                          if (isGiftCardBrand(event.target.value)) setGiftCardBrand(event.target.value);
+                        }}
+                        className="mt-1 w-full rounded-xl border silk-border bg-obsidian/75 px-3 py-2.5 text-sm text-blush focus:border-champagne/50 focus:outline-none"
+                      >
+                        {GIFT_CARD_BRANDS.map((brand) => <option key={brand.id} value={brand.id}>{brand.label}</option>)}
+                      </select>
+                      <p className="mt-2 text-xs leading-relaxed text-muted-rose">
+                        Gift-card payment is rounded up to the next $100 and manually verified before your booking is confirmed.
+                      </p>
+                    </div>
                   )}
                   {paymentMethod === "bitcoin" && (
                     <div className="mt-3 rounded-2xl border silk-border bg-obsidian/60 p-4 text-left">
@@ -801,8 +976,25 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                             className="inline-block text-xs text-champagne underline"
                           >Open in a Bitcoin wallet</a>}
                         </div>
+                      ) : !modelId ? (
+                        <p role="alert" className="mt-3 text-xs text-blush">
+                          This muse cannot be booked right now. Please try again later.
+                        </p>
                       ) : bitcoinQuoteErrorKey === bitcoinQuoteRequestKey ? (
-                        <p role="alert" className="mt-3 text-xs text-blush">{bitcoinQuoteError}</p>
+                        <div className="mt-3">
+                          <p role="alert" className="text-xs text-blush">{bitcoinQuoteError}</p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBitcoinQuoteError("");
+                              setBitcoinQuoteErrorKey("");
+                              setBitcoinQuoteAttempt((attempt) => attempt + 1);
+                            }}
+                            className="mt-2 text-xs font-semibold text-champagne underline"
+                          >
+                            Try again
+                          </button>
+                        </div>
                       ) : (
                         <p role="status" className="mt-3 text-xs text-muted-rose">Loading Bitcoin address, QR code, and live quote...</p>
                       )}
@@ -823,9 +1015,16 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                         {estimatedTotal === null ? "—" : `$${estimatedTotal}`}
                       </span>
                       <span className="text-xs text-muted-rose">
-                        USD · paid at request
+                        USD · booking total
                       </span>
                     </div>
+                    {paymentMethod === "giftcard" && (
+                      <p className="mt-1 text-xs text-muted-rose">
+                        Gift-card amount due: <span className="font-semibold text-champagne">
+                          {giftCardAmountDue === null ? "—" : `$${giftCardAmountDue} USD`}
+                        </span>
+                      </p>
+                    )}
                   </div>
 
                   <button
@@ -833,7 +1032,13 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                     disabled={busy || estimatedTotal === null || !meetingDate || (paymentMethod === "ccbill" && cardPaymentAvailable !== true)}
                     className="rounded-full bg-linear-to-r from-crimson via-scarlet to-rose-700 px-7 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-white shadow-[0_0_26px_rgba(225,29,72,0.5)] hover:shadow-[0_0_36px_rgba(225,29,72,0.75)] transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {busy ? "Creating request..." : paymentMethod === "bitcoin" ? "Create Bitcoin Payment" : "Continue to Payment"}
+                    {busy
+                      ? "Creating request..."
+                      : paymentMethod === "bitcoin"
+                        ? "Create Bitcoin Payment"
+                        : paymentMethod === "giftcard"
+                          ? "Create Gift Card Request"
+                          : "Continue to Payment"}
                   </button>
                 </div>
               </form>

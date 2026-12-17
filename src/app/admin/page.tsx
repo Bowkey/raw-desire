@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { DEFAULT_HOURLY_RATE } from "@/data/models";
+import { getGiftCardBrandLabel } from "@/lib/gift-card";
 import {
   deleteDocument,
   getDocument,
@@ -29,6 +31,14 @@ interface Announcement {
   title: string;
   body: string;
   active: boolean;
+}
+
+interface GiftCardSubmission {
+  bookingId: string;
+  brand: string;
+  submittedAt?: string;
+  code?: string;
+  imageDataUrl?: string;
 }
 
 interface MuseFormState {
@@ -92,6 +102,8 @@ export default function AdminPage() {
   const [bitcoinAddress, setBitcoinAddress] = useState("");
   const [bitcoinQrUrl, setBitcoinQrUrl] = useState("");
   const [bitcoinQrFile, setBitcoinQrFile] = useState<File | null>(null);
+  const [giftCardSubmissions, setGiftCardSubmissions] = useState<Record<string, GiftCardSubmission>>({});
+  const [giftCardSubmissionLoadingId, setGiftCardSubmissionLoadingId] = useState<string | null>(null);
 
   async function loadData(user: AppUser) {
     const [allMuses, allUsers, allAnnouncements, allBookings, settings] = await Promise.all([
@@ -447,6 +459,50 @@ export default function AdminPage() {
     }
   }
 
+  async function loadGiftCardSubmission(booking: BookingRecord) {
+    if (!admin) return;
+    setError("");
+    setGiftCardSubmissionLoadingId(booking.id);
+    try {
+      const response = await fetch("/api/admin/gift-card-submission", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${admin.idToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ bookingId: booking.id }),
+      });
+      const result = await response.json() as { submission?: GiftCardSubmission; error?: string };
+      const submission = result.submission;
+      if (!response.ok || !submission) {
+        throw new Error(result.error ?? "Unable to load the gift-card submission.");
+      }
+      setGiftCardSubmissions((current) => ({ ...current, [booking.id]: submission }));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to load the gift-card submission.");
+    } finally {
+      setGiftCardSubmissionLoadingId(null);
+    }
+  }
+
+  async function reviewGiftCardPayment(booking: BookingRecord, approved: boolean) {
+    if (!admin) return;
+    setError("");
+    setNotice("");
+    try {
+      await setDocument("bookings", booking.id, {
+        paymentStatus: approved ? "paid" : "rejected",
+        status: approved ? "requested" : "payment_rejected",
+        giftCardVerifiedAt: new Date().toISOString(),
+        giftCardVerifiedBy: admin.uid,
+      }, admin);
+      await refresh();
+      setNotice(approved ? "Gift-card payment verified." : "Gift-card payment rejected.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to update the gift-card payment.");
+    }
+  }
+
   async function resolveRefundRequest(
     booking: BookingRecord,
     resolution: "refunded" | "declined",
@@ -596,11 +652,17 @@ export default function AdminPage() {
         <section className="mt-8 rounded-3xl border silk-border glass-boudoir p-6">
           <h2 className="font-serif text-3xl">Booking and payment review <span className="font-sans text-sm text-muted-rose">({bookings.length})</span></h2>
           <div className="mt-4 space-y-3">
-            {bookings.map((booking) => <article key={booking.id} className="rounded-2xl border silk-border bg-obsidian/50 p-4">
+            {bookings.map((booking) => {
+              const submission = giftCardSubmissions[booking.id];
+              return <article key={booking.id} className="rounded-2xl border silk-border bg-obsidian/50 p-4">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="font-medium text-blush">{booking.museName} · {booking.bookingType === "overnight" ? "Overnight" : `${booking.durationMinutes} min session`}</p>
-                  <p className="mt-1 text-xs text-muted-rose">Meeting: {booking.meetingDate} at {booking.slot} · ${booking.estimatedTotal} USD · {booking.paymentMethod} / {booking.paymentStatus}</p>
+                  <p className="mt-1 text-xs text-muted-rose">
+                    Meeting: {booking.meetingDate} at {booking.slot} · {booking.paymentMethod === "giftcard"
+                      ? `$${booking.paymentAmountDue ?? booking.estimatedTotal} USD gift card / $${booking.estimatedTotal} booking`
+                      : `$${booking.estimatedTotal} USD`} · {booking.paymentMethod} / {booking.paymentStatus}
+                  </p>
                   {(booking.contactPhone || booking.contactEmail) && <p className="mt-1 text-xs text-muted-rose">Client contact: {[booking.contactPhone, booking.contactEmail].filter(Boolean).join(" · ")}</p>}
                   {booking.hotelAddress && <p className="mt-1 break-words text-xs text-muted-rose">Hotel / meeting address: {booking.hotelAddress}</p>}
                   <p className="mt-1 text-[11px] text-muted-rose">Client: {booking.clientUid} · Ref: {booking.id}</p>
@@ -630,13 +692,52 @@ export default function AdminPage() {
                     <p className="mt-2 break-all text-xs text-champagne">BTC amount: {booking.bitcoinAmount ?? "—"} · TXID: {booking.bitcoinTxId ?? "Not submitted"}</p>
                     <p className="mt-1 text-[11px] text-muted-rose">Quoted {booking.bitcoinQuotedAt ? new Date(booking.bitcoinQuotedAt).toLocaleString() : "—"} at ${booking.bitcoinUsdRate?.toLocaleString() ?? "—"} USD/BTC</p>
                   </>}
+                  {booking.paymentMethod === "giftcard" && <>
+                    <p className="mt-2 text-xs text-champagne">
+                      Gift card: {getGiftCardBrandLabel(booking.giftCardBrand)} · rounded amount due: ${booking.paymentAmountDue ?? booking.estimatedTotal}
+                    </p>
+                    {booking.paymentStatus === "verification_pending" && <>
+                      <p className="mt-1 text-[11px] text-muted-rose">
+                        Verify the card and confirm its value covers the rounded amount before approving.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={giftCardSubmissionLoadingId === booking.id}
+                        onClick={() => void loadGiftCardSubmission(booking)}
+                        className="mt-2 rounded-full border border-champagne/40 px-4 py-2 text-xs text-champagne disabled:opacity-50"
+                      >
+                        {giftCardSubmissionLoadingId === booking.id
+                          ? "Loading submission..."
+                          : submission ? "Refresh submission" : "View gift-card submission"}
+                      </button>
+                      {submission && <div className="mt-3 space-y-2 rounded-xl border silk-border bg-obsidian/70 p-3">
+                        <p className="text-xs text-muted-rose">
+                          Submitted {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString() : "—"}
+                        </p>
+                        {submission.code && <p className="break-all font-mono text-sm text-blush">Code: {submission.code}</p>}
+                        {submission.imageDataUrl && <Image
+                          src={submission.imageDataUrl}
+                          alt="Client-submitted gift-card image"
+                          width={700}
+                          height={450}
+                          unoptimized
+                          className="max-h-80 w-auto rounded-lg object-contain"
+                        />}
+                      </div>}
+                    </>}
+                  </>}
                 </div>
                 {booking.paymentMethod === "bitcoin" && booking.paymentStatus === "verification_pending" && <div className="flex gap-2">
                   <button onClick={() => void reviewBitcoinPayment(booking, true)} className="rounded-full border border-champagne/40 px-4 py-2 text-xs text-champagne">Verify payment</button>
                   <button onClick={() => void reviewBitcoinPayment(booking, false)} className="rounded-full border border-scarlet/40 px-4 py-2 text-xs text-blush">Reject</button>
                 </div>}
+                {booking.paymentMethod === "giftcard" && booking.paymentStatus === "verification_pending" && <div className="flex gap-2">
+                  <button disabled={!submission} onClick={() => void reviewGiftCardPayment(booking, true)} className="rounded-full border border-champagne/40 px-4 py-2 text-xs text-champagne disabled:opacity-50">Verify payment</button>
+                  <button disabled={!submission} onClick={() => void reviewGiftCardPayment(booking, false)} className="rounded-full border border-scarlet/40 px-4 py-2 text-xs text-blush disabled:opacity-50">Reject</button>
+                </div>}
               </div>
-            </article>)}
+            </article>;
+            })}
             {!bookings.length && <p className="text-sm text-muted-rose">No bookings have been submitted.</p>}
           </div>
         </section>
