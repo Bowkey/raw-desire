@@ -228,7 +228,7 @@ export const FAQS = [
   },
   {
     q: "What information is stored with a booking?",
-    a: "Your booking record includes the selected muse, meeting date and time, booking details, contact information and meeting address you provide, plus payment status and any submitted Bitcoin transaction ID. Administrators can access these details to manage bookings and payments.",
+    a: "Your booking record includes the selected muse, meeting date and time when scheduled, booking details, contact information and meeting address you provide, plus payment status and any submitted Bitcoin transaction ID. Private session dates are arranged after the request. Administrators can access these details to manage bookings and payments.",
   },
   {
     q: "How is the 21+ requirement checked?",

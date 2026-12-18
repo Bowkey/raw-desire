@@ -30,4 +30,4 @@ const displayNames = new Intl.DisplayNames(["en"], { type: "region" });
 
 export const COUNTRIES = countryCodes
   .map((code) => ({ code, name: displayNames.of(code) ?? code }))
-  .sort((a, b) => a.name.localeCompare(b.name));
+  .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));

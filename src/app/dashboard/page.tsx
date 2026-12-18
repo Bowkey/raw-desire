@@ -20,6 +20,7 @@ import {
 } from "@/lib/firebase";
 import type { ModelProfile } from "@/data/models";
 import { SupportContactLinks, type SupportContactDetails } from "@/components/SupportContactLinks";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { canRequestRefund } from "@/lib/refund-policy";
 import { getGiftCardBrandLabel } from "@/lib/gift-card";
 
@@ -54,6 +55,7 @@ export default function DashboardPage() {
   const [refundNotice, setRefundNotice] = useState("");
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const firstMenuItemRef = useRef<HTMLButtonElement>(null);
+  const discoverSectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -142,6 +144,16 @@ export default function DashboardPage() {
     [muses, user?.favorites],
   );
 
+  function navigateMusePage(page: number) {
+    setMusePage(Math.max(0, Math.min(page, totalMusePages - 1)));
+    requestAnimationFrame(() => {
+      discoverSectionRef.current?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "start",
+      });
+    });
+  }
+
   async function updateProfile(
     changes: Partial<Pick<AppUser, "nationality" | "gender" | "sexualOrientation" | "deletionRequested" | "favorites">>,
   ) {
@@ -217,7 +229,7 @@ export default function DashboardPage() {
         />
         <header className="flex flex-wrap items-center justify-between gap-4 border-b silk-border pb-5">
           <div>
-            <Link href="/" className="font-serif text-xl tracking-[0.18em] text-champagne">RAW DESIRE</Link>
+            <Link href="/dashboard" className="font-serif text-xl tracking-[0.18em] text-champagne">RAW DESIRE</Link>
           </div>
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-muted-rose sm:inline">{displayName}</span>
@@ -246,12 +258,13 @@ export default function DashboardPage() {
             <div>
               <h1 className="font-serif text-4xl sm:text-5xl">Welcome, {displayName}</h1>
             </div>
-            <Link
+            {/* Browse muses button */}
+            {/* <Link
               href="/#models"
               className="rounded-full bg-linear-to-r from-crimson to-scarlet px-5 py-3 text-center text-sm font-semibold text-white"
             >
               Browse muses
-            </Link>
+            </Link> */}
           </div>
         </section>
 
@@ -327,7 +340,7 @@ export default function DashboardPage() {
           {activeTab === "overview" && (
             <div className="space-y-7">
               <div className="grid gap-4 sm:grid-cols-3">
-                <StatCard label="Published muses" value={muses.length} />
+               
                 <StatCard label="Favourites" value={favoriteMuses.length} />
                 <StatCard label="Bookings" value={bookings.length} />
               </div>
@@ -382,7 +395,7 @@ export default function DashboardPage() {
           )}
 
           {activeTab === "discover" && (
-            <section>
+            <section ref={discoverSectionRef} className="scroll-mt-6">
               <div className="flex flex-wrap items-end justify-between gap-5">
                 <SectionHeading eyebrow="The published roster" title="Find your muse" />
                 <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -414,12 +427,14 @@ export default function DashboardPage() {
               </div>
               {filteredMuses.length ? (
                 <>
-                  <MuseGrid
-                    muses={visibleMuses}
-                    favorites={user.favorites ?? []}
-                    onToggleFavorite={toggleFavorite}
-                    onBook={(muse) => setBookingModel(mapMuseToModel(muse))}
-                  />
+                  <div key={musePage} className="muse-page-enter">
+                    <MuseGrid
+                      muses={visibleMuses}
+                      favorites={user.favorites ?? []}
+                      onToggleFavorite={toggleFavorite}
+                      onBook={(muse) => setBookingModel(mapMuseToModel(muse))}
+                    />
+                  </div>
                   {totalMusePages > 1 && <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm text-muted-rose" aria-live="polite">
                       Showing {musePage * MUSES_PER_PAGE + 1}–{Math.min((musePage + 1) * MUSES_PER_PAGE, filteredMuses.length)} of {filteredMuses.length} muses
@@ -428,7 +443,7 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         disabled={musePage === 0}
-                        onClick={() => setMusePage((page) => page - 1)}
+                        onClick={() => navigateMusePage(musePage - 1)}
                         className="rounded-full border silk-border px-4 py-2 text-sm text-muted-rose disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         Previous
@@ -436,10 +451,10 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         disabled={musePage >= totalMusePages - 1}
-                        onClick={() => setMusePage((page) => page + 1)}
+                        onClick={() => navigateMusePage(musePage + 1)}
                         className="rounded-full border border-champagne/40 px-4 py-2 text-sm font-semibold text-champagne disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        Next 13 muses
+                        Next
                       </button>
                     </div>
                   </div>}
@@ -480,7 +495,7 @@ export default function DashboardPage() {
             <section>
               <SectionHeading eyebrow="Your activity" title="Session requests" />
               <p className="mt-3 text-sm text-muted-rose">
-                You can request a refund before your meeting begins.{" "}
+                You can request a refund before your meeting begins. Private sessions without an arranged date remain eligible.{" "}
                 <Link href="/#refunds" className="text-champagne underline underline-offset-4 hover:text-blush">
                   Read the refund policy
                 </Link>
@@ -564,7 +579,7 @@ export default function DashboardPage() {
         <section className="mt-8 rounded-3xl border silk-border glass-boudoir p-6 sm:p-7">
           <h2 className="font-serif text-2xl text-blush">Support</h2>
           {supportContactsLoading ? (
-            <p className="mt-4 text-sm text-muted-rose">Loading support contacts...</p>
+            <LoadingSpinner label="Loading support contacts..." className="mt-4 text-sm text-muted-rose" />
           ) : supportContactsError ? (
             <p role="status" className="mt-4 text-sm text-muted-rose">{supportContactsError}</p>
           ) : supportContacts.supportEmail || supportContacts.supportTelegram || supportContacts.supportWhatsApp ? (
@@ -680,7 +695,7 @@ function BookingRow({
       <div>
         <p className="font-serif text-xl text-blush">{booking.museName}</p>
         <p className="mt-1 text-sm text-muted-rose">
-          Meeting: {booking.meetingDate || "Date pending"} · {booking.bookingType === "overnight" ? "Overnight" : `${booking.durationMinutes} min`} · {booking.slot}
+          Meeting: {booking.meetingDate || (booking.bookingType === "session" ? "Date to be arranged" : "Date pending")} · {booking.bookingType === "overnight" ? "Overnight" : `${booking.durationMinutes} min`} · {booking.slot}
         </p>
         {(booking.contactPhone || booking.contactEmail) && <p className="mt-1 text-sm text-muted-rose">Contact: {[booking.contactPhone, booking.contactEmail].filter(Boolean).join(" · ")}</p>}
         {booking.hotelAddress && <p className="mt-1 break-words text-sm text-muted-rose">Meeting address: {booking.hotelAddress}</p>}
@@ -775,5 +790,7 @@ function ProfileField({ label, children }: { label: string; children: React.Reac
 }
 
 function LoadingPage({ message = "Loading your private dashboard..." }: { message?: string }) {
-  return <main className="grid min-h-screen place-items-center bg-obsidian p-6 text-sm text-muted-rose">{message}</main>;
+  return <main className="grid min-h-screen place-items-center bg-obsidian p-6 text-sm text-muted-rose">
+    <LoadingSpinner label={message} />
+  </main>;
 }

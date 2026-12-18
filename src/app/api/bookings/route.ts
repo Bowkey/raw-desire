@@ -47,19 +47,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Choose a valid gift-card brand." }, { status: 400 });
     }
 
+    const bookingType = body.bookingType as "session" | "overnight";
     const meetingDate = body.meetingDate;
-    if (typeof meetingDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(meetingDate)) {
-      return NextResponse.json({ error: "Choose a valid meeting date." }, { status: 400 });
-    }
-    const parsedMeetingDate = new Date(`${meetingDate}T00:00:00.000Z`);
-    if (
-      Number.isNaN(parsedMeetingDate.getTime()) ||
-      parsedMeetingDate.toISOString().slice(0, 10) !== meetingDate
-    ) {
-      return NextResponse.json({ error: "Choose a valid meeting date." }, { status: 400 });
-    }
-    if (meetingDate < new Date().toISOString().slice(0, 10)) {
-      return NextResponse.json({ error: "Choose a meeting date that is today or later." }, { status: 400 });
+    if (bookingType === "overnight" || meetingDate !== undefined) {
+      if (typeof meetingDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(meetingDate)) {
+        return NextResponse.json({ error: "Choose a valid meeting date." }, { status: 400 });
+      }
+      const parsedMeetingDate = new Date(`${meetingDate}T00:00:00.000Z`);
+      if (
+        Number.isNaN(parsedMeetingDate.getTime()) ||
+        parsedMeetingDate.toISOString().slice(0, 10) !== meetingDate
+      ) {
+        return NextResponse.json({ error: "Choose a valid meeting date." }, { status: 400 });
+      }
+      if (meetingDate < new Date().toISOString().slice(0, 10)) {
+        return NextResponse.json({ error: "Choose a meeting date that is today or later." }, { status: 400 });
+      }
     }
     if (
       typeof body.meetingTimezoneOffsetMinutes === "number" &&
@@ -95,7 +98,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "This muse is not available for booking." }, { status: 404 });
     }
 
-    const bookingType = body.bookingType as "session" | "overnight";
     const paymentMethod = body.paymentMethod as "ccbill" | "bitcoin" | "giftcard";
     const format = bookingType === "overnight" ? "overnight" : body.format;
     const durationMinutes = bookingType === "overnight" ? 0 : body.durationMinutes;
@@ -104,7 +106,9 @@ export async function POST(request: Request) {
     if (bookingType === "overnight" && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(slot)) {
       return NextResponse.json({ error: "Choose a valid overnight start time." }, { status: 400 });
     }
-    const meetingAt = getMeetingAt(meetingDate, slot, body.meetingTimezoneOffsetMinutes ?? 0);
+    const meetingAt = meetingDate
+      ? getMeetingAt(meetingDate, slot, body.meetingTimezoneOffsetMinutes ?? 0)
+      : null;
     if (meetingAt && Date.parse(meetingAt) <= Date.now()) {
       return NextResponse.json({ error: "Choose a meeting time in the future." }, { status: 400 });
     }
@@ -147,7 +151,10 @@ export async function POST(request: Request) {
       paymentAmountDue,
       ...(paymentMethod === "giftcard" && { giftCardBrand: body.giftCardBrand }),
       bookingType,
-      meetingDate: body.meetingDate,
+      ...(meetingDate && { meetingDate }),
+      ...(typeof body.meetingTimezoneOffsetMinutes === "number" && {
+        meetingTimezoneOffsetMinutes: body.meetingTimezoneOffsetMinutes,
+      }),
       ...(meetingAt && { meetingAt }),
       paymentMethod,
       paymentStatus: "pending",

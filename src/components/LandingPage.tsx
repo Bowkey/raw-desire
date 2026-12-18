@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -15,6 +16,7 @@ import { BookingModal } from "./BookingModal";
 import { ModelPortraitArt } from "./ModelPortraitArt";
 import { Navbar } from "./Navbar";
 import { SupportContactLinks, type SupportContactDetails } from "./SupportContactLinks";
+import { LoadingSpinner } from "./LoadingSpinner";
 import {
   getDocument,
   getSession,
@@ -40,6 +42,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
   const [models, setModels] = useState<ModelProfile[]>(() =>
     isFirebaseConfigured ? [] : MODELS,
   );
+  const [rosterLoading, setRosterLoading] = useState(isFirebaseConfigured);
   const [rosterError, setRosterError] = useState("");
   const [platformNotice, setPlatformNotice] = useState("");
   const [maintenanceMode, setMaintenanceMode] = useState(false);
@@ -66,6 +69,9 @@ export function LandingPage({ currentYear }: LandingPageProps) {
       })
       .catch((error: unknown) => {
         if (active) setRosterError(error instanceof Error ? error.message : "Unable to load the muse roster.");
+      })
+      .finally(() => {
+        if (active) setRosterLoading(false);
       });
     return () => { active = false; };
   }, []);
@@ -142,12 +148,22 @@ export function LandingPage({ currentYear }: LandingPageProps) {
         )}
         {/* HERO SECTION */}
         <section className="relative pt-32 pb-20 sm:pt-40 sm:pb-28 px-4 sm:px-6 overflow-hidden">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-[-20%] z-0 w-full opacity-20 sm:right-[-12%] sm:w-[80%] lg:right-[2%] lg:w-[52%] lg:opacity-45">
+            <Image
+              src="https://images.unsplash.com/photo-1589881787083-0fcfec1db918?w=1200&auto=format&fit=crop&q=80"
+              alt=""
+              fill
+              priority
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 80vw, 52vw"
+              className="hero-art-float object-contain object-right"
+            />
+          </div>
           {/* Decorative glowing orbs */}
           <div className="pointer-events-none absolute top-24 left-1/4 h-72 w-72 rounded-full bg-crimson/20 blur-[120px] animate-pulse-slow" />
           <div className="pointer-events-none absolute bottom-10 right-1/5 h-80 w-80 rounded-full bg-champagne/10 blur-[130px]" />
 
           <div className="mx-auto max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            <div className="lg:col-span-7 space-y-7">
+            <div className="lg:col-span-7 space-y-7 animate-fade-up">
               <div className="inline-flex items-center gap-2.5 rounded-full border border-champagne/30 bg-oxblood/60 px-4 py-1.5 text-xs uppercase tracking-[0.26em] text-champagne">
                 <span className="h-1.5 w-1.5 rounded-full bg-scarlet" />
                 Adults Only • 21+
@@ -169,12 +185,12 @@ export function LandingPage({ currentYear }: LandingPageProps) {
               </p>
 
               <div className="flex flex-wrap items-center gap-4 pt-1">
-                <a
+                {/* <a
                   href="#models"
                   className="rounded-full bg-linear-to-r from-crimson via-scarlet to-rose-700 px-8 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-white shadow-[0_0_32px_rgba(225,29,72,0.5)] hover:shadow-[0_0_44px_rgba(225,29,72,0.75)] transition-all"
                 >
                   Explore Muses
-                </a>
+                </a> */}
                 <a
                   href="#experiences"
                   className="rounded-full border silk-border bg-velvet/70 px-7 py-3.5 text-xs font-medium uppercase tracking-[0.18em] text-champagne hover:border-champagne/50 hover:bg-oxblood/60 transition-all"
@@ -188,8 +204,8 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                 {[
                   { value: "21+", label: "Adults only" },
                   { value: "Card", label: "CCBill checkout" },
-                  { value: "Bitcoin", label: "Manual review" },
-                  { value: "Gift cards", label: "Manual review" },
+                  { value: "Bitcoin", label: "Auto review" },
+                  { value: "Gift cards", label: "Auto review" },
                   { value: "Before meeting", label: "Refund requests" },
                 ].map((stat) => (
                   <div key={stat.label}>
@@ -205,7 +221,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
             </div>
 
             {/* Featured Spotlight Card */}
-            {featuredModel && <div className="lg:col-span-5">
+            {/* {featuredModel && <div className="lg:col-span-5">
               <div className="group relative rounded-3xl border silk-border glass-boudoir p-3 shadow-[0_30px_90px_rgba(0,0,0,0.85)]">
                 <div className="relative h-107.5 sm:h-117.5 w-full rounded-2xl overflow-hidden">
                   <Link
@@ -269,7 +285,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                   </div>
                 </div>
               </div>
-            </div>}
+            </div>} */}
           </div>
         </section>
 
@@ -344,7 +360,11 @@ export function LandingPage({ currentYear }: LandingPageProps) {
 
             {/* Model Grid */}
             {rosterError && <p role="alert" className="mb-5 rounded-xl border border-scarlet/40 bg-crimson/20 p-3 text-sm text-blush">{rosterError}</p>}
-            {filteredModels.length === 0 ? (
+            {rosterLoading ? (
+              <div className="grid min-h-64 place-items-center rounded-3xl border silk-border glass-boudoir p-8 text-sm text-muted-rose">
+                <LoadingSpinner label="Loading the muse roster..." />
+              </div>
+            ) : filteredModels.length === 0 ? (
               <div className="rounded-3xl border silk-border glass-boudoir p-12 text-center">
                 <p className="font-serif text-2xl italic text-blush">
                   No muses match that exact filter tonight.
@@ -472,7 +492,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
             )}
             <div className="mt-10 text-center">
               <a href="/auth" className="inline-flex rounded-full border border-champagne/40 px-7 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-champagne transition-colors hover:bg-champagne/10">
-                Load more muses · Sign up
+                Load more muses · Sign in to view full roster
               </a>
             </div>
           </div>
@@ -502,9 +522,9 @@ export function LandingPage({ currentYear }: LandingPageProps) {
               {[
                 {
                   number: "01",
-                  title: "Scheduled Session",
-                  subtitle: "Choose a date and time",
-                  desc: "Select a muse, session format, duration, date and available time. Your request and payment status appear in your client dashboard.",
+                  title: "Private Session",
+                  subtitle: "Arrange the date after your request",
+                  desc: "Select a muse, session format, duration and preferred time. We will contact you to arrange the date, and your request and payment status appear in your client dashboard.",
                 },
                 {
                   number: "02",

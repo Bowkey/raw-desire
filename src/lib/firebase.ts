@@ -55,7 +55,8 @@ export interface BookingRecord {
   durationMinutes: number;
   estimatedTotal: number;
   bookingType: "session" | "overnight";
-  meetingDate: string;
+  meetingDate?: string;
+  meetingTimezoneOffsetMinutes?: number;
   contactPhone?: string;
   contactEmail?: string;
   hotelAddress?: string;

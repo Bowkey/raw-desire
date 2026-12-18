@@ -33,6 +33,7 @@ export async function POST(request: Request, context: RouteContext) {
     if (!canRequestRefund({
       meetingAt: typeof booking.meetingAt === "string" ? booking.meetingAt : undefined,
       meetingDate: typeof booking.meetingDate === "string" ? booking.meetingDate : "",
+      bookingType: booking.bookingType === "session" ? "session" : "overnight",
     })) {
       return NextResponse.json({ error: "Refund requests must be submitted before the scheduled meeting begins." }, { status: 409 });
     }

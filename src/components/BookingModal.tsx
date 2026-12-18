@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { DURATIONS, SESSION_FORMATS, type ModelProfile } from "@/data/models";
 import { ModelPortraitArt } from "./ModelPortraitArt";
+import { LoadingSpinner } from "./LoadingSpinner";
 import { getSession } from "@/lib/firebase";
 import { calculateBookingTotal, roundUpToNextHundred } from "@/lib/booking-pricing";
 import { GIFT_CARD_BRANDS, getGiftCardBrandLabel, isGiftCardBrand, type GiftCardBrand } from "@/lib/gift-card";
@@ -42,6 +43,63 @@ interface BookingModalProps {
   onClose: () => void;
 }
 
+const MAX_GIFT_CARD_IMAGE_SIZE = 700 * 1024;
+const GIFT_CARD_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+async function prepareGiftCardImage(file: File) {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Choose a valid image file.");
+  }
+  if (GIFT_CARD_IMAGE_TYPES.includes(file.type) && file.size <= MAX_GIFT_CARD_IMAGE_SIZE) return file;
+  if (typeof createImageBitmap !== "function") {
+    throw new Error("This browser cannot prepare the selected photo. Choose a JPEG, PNG, or WebP image smaller than 700 KB.");
+  }
+
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error("This photo format is not supported by your browser. Select a JPEG, PNG, or WebP image.");
+  }
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!context) {
+    bitmap.close();
+    throw new Error("The selected image could not be prepared. Please choose another image.");
+  }
+
+  try {
+    let scale = Math.min(1, 1600 / bitmap.width, 1600 / bitmap.height);
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const compressed = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(
+          (blob) => blob
+            ? resolve(blob)
+            : reject(new Error("The selected image could not be compressed. Please choose another image.")),
+          "image/jpeg",
+          0.82,
+        );
+      });
+      if (compressed.size <= MAX_GIFT_CARD_IMAGE_SIZE) {
+        const baseName = file.name.replace(/\.[^.]+$/, "") || "gift-card";
+        return new File([compressed], `${baseName}.jpg`, {
+          type: "image/jpeg",
+          lastModified: Date.now(),
+        });
+      }
+      scale *= 0.8;
+    }
+    throw new Error("This image could not be reduced below 700 KB. Choose a smaller image.");
+  } finally {
+    bitmap.close();
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
 export function BookingModal({ model, onClose }: BookingModalProps) {
   const router = useRouter();
   const [formatId, setFormatId] = useState<string>(SESSION_FORMATS[0].id);
@@ -53,9 +111,10 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
   const [meetingDate, setMeetingDate] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"ccbill" | "bitcoin" | "giftcard">("ccbill");
   const [giftCardBrand, setGiftCardBrand] = useState<GiftCardBrand>("apple");
-  const [giftCardSubmissionMode, setGiftCardSubmissionMode] = useState<"code" | "image">("code");
   const [giftCardCode, setGiftCardCode] = useState("");
   const [giftCardImage, setGiftCardImage] = useState<File | null>(null);
+  const [giftCardImageProcessing, setGiftCardImageProcessing] = useState(false);
+  const [giftCardImageError, setGiftCardImageError] = useState("");
   const [giftCardSubmitted, setGiftCardSubmitted] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<string>(
     model?.slots[0] ?? "22:30"
@@ -81,6 +140,23 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
   const [bookingError, setBookingError] = useState("");
   const modelId = model?.id;
   const bitcoinQuoteRequestKey = `${modelId ?? ""}:${bookingType}:${durationMinutes}:${formatId}`;
+
+  async function handleGiftCardImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0] ?? null;
+    setGiftCardImage(null);
+    setGiftCardImageError("");
+    if (!file) return;
+
+    setGiftCardImageProcessing(true);
+    try {
+      const preparedImage = await prepareGiftCardImage(file);
+      setGiftCardImage(preparedImage);
+    } catch (error) {
+      setGiftCardImageError(error instanceof Error ? error.message : "The selected image could not be prepared.");
+    } finally {
+      setGiftCardImageProcessing(false);
+    }
+  }
 
   useEffect(() => {
     if (!model) return;
@@ -214,6 +290,14 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
     setBookingError("");
+    if (paymentMethod === "giftcard" && !giftCardImage) {
+      setBookingError("Upload a gift-card image before creating your request.");
+      return;
+    }
+    if (paymentMethod === "giftcard" && giftCardCode.trim().length > 0 && giftCardCode.trim().length < 4) {
+      setBookingError("Enter at least 4 characters for the optional redemption code, or leave it blank.");
+      return;
+    }
     if (!contactPhone.trim() && !contactEmail.trim()) {
       setBookingError("Enter a phone number or email address so the muse can contact you.");
       return;
@@ -227,7 +311,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
       }
       const bookingSlot = bookingType === "overnight" ? overnightTime : selectedSlot;
       const slotTime = /(?:^|\s)([01]\d|2[0-3]):([0-5]\d)$/.exec(bookingSlot);
-      const meetingLocalTime = slotTime
+      const meetingLocalTime = bookingType === "overnight" && meetingDate && slotTime
         ? new Date(`${meetingDate}T${slotTime[1]}:${slotTime[2]}:00`)
         : null;
       const response = await fetch("/api/bookings", {
@@ -239,7 +323,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
         body: JSON.stringify({
         museId: model.id,
         bookingType,
-        meetingDate,
+        ...(bookingType === "overnight" && { meetingDate }),
         meetingTimezoneOffsetMinutes: meetingLocalTime && !Number.isNaN(meetingLocalTime.getTime())
           ? meetingLocalTime.getTimezoneOffset()
           : undefined,
@@ -273,6 +357,11 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
       setCreatedBooking(booking);
       if (paymentMethod === "ccbill") {
         await startCcbillCheckout(booking.id, user.idToken);
+      } else if (paymentMethod === "giftcard") {
+        await uploadGiftCardSubmission(booking.id, user.idToken);
+        setGiftCardCode("");
+        setGiftCardImage(null);
+        setGiftCardSubmitted(true);
       }
     } catch (error) {
       setBookingError(error instanceof Error ? error.message : "Unable to submit your booking request.");
@@ -328,6 +417,24 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
     }
   }
 
+  async function uploadGiftCardSubmission(bookingId: string, idToken: string) {
+    if (!giftCardImage) throw new Error("Upload a gift-card image before submitting.");
+    const formData = new FormData();
+    formData.set("bookingId", bookingId);
+    formData.set("image", giftCardImage);
+    if (giftCardCode.trim()) formData.set("code", giftCardCode.trim());
+
+    const response = await fetch("/api/bookings/gift-card-submission", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${idToken}` },
+      body: formData,
+    });
+    const result = await response.json() as { success?: boolean; error?: string };
+    if (!response.ok || !result.success) {
+      throw new Error(result.error ?? "Unable to submit the gift-card details.");
+    }
+  }
+
   async function submitGiftCardSubmission(event: React.FormEvent) {
     event.preventDefault();
     if (!createdBooking) return;
@@ -339,24 +446,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
         router.push("/auth");
         return;
       }
-
-      const formData = new FormData();
-      formData.set("bookingId", createdBooking.id);
-      if (giftCardSubmissionMode === "code") {
-        formData.set("code", giftCardCode.trim());
-      } else if (giftCardImage) {
-        formData.set("image", giftCardImage);
-      }
-
-      const response = await fetch("/api/bookings/gift-card-submission", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${user.idToken}` },
-        body: formData,
-      });
-      const result = await response.json() as { success?: boolean; error?: string };
-      if (!response.ok || !result.success) {
-        throw new Error(result.error ?? "Unable to submit the gift-card details.");
-      }
+      await uploadGiftCardSubmission(createdBooking.id, user.idToken);
       setGiftCardCode("");
       setGiftCardImage(null);
       setGiftCardSubmitted(true);
@@ -464,8 +554,9 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                       : "Continue securely with CCBill."}
                 </h4>
                 <p className="mt-3 text-sm text-muted-rose max-w-md mx-auto">
-                  Meeting requested for <span className="text-blush font-medium">{meetingDate}</span> at{" "}
-                  <span className="text-blush font-medium">{bookingType === "overnight" ? overnightTime : selectedSlot}</span>.
+                  {bookingType === "session"
+                    ? <>We will contact you to arrange a meeting date. Preferred time: <span className="text-blush font-medium">{selectedSlot}</span>.</>
+                    : <>Overnight requested for <span className="text-blush font-medium">{meetingDate}</span> at <span className="text-blush font-medium">{overnightTime}</span>.</>}
                 </p>
                 <p className="mx-auto mt-2 max-w-md text-xs text-muted-rose">
                   Meeting location: {hotelAddress}. Contact: {contactPhone || "—"}{contactEmail ? ` · ${contactEmail}` : ""}.
@@ -561,54 +652,19 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                   className="mx-auto mt-5 w-full max-w-md space-y-3 rounded-2xl border silk-border bg-obsidian/60 p-4 text-left"
                 >
                   <p className="text-xs leading-relaxed text-muted-rose">
-                    Submit an unused {getGiftCardBrandLabel(createdBooking.giftCardBrand)} card code or a clear photo. Gift-card payments stay pending until an administrator verifies them.
+                    If your gift card did not upload with the request, add its image here to retry. The redemption code is optional.
                   </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setGiftCardSubmissionMode("code")}
-                      className={`rounded-lg border px-3 py-2 text-sm ${giftCardSubmissionMode === "code" ? "border-champagne text-champagne" : "silk-border text-muted-rose"}`}
-                    >
-                      Enter code
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setGiftCardSubmissionMode("image")}
-                      className={`rounded-lg border px-3 py-2 text-sm ${giftCardSubmissionMode === "image" ? "border-champagne text-champagne" : "silk-border text-muted-rose"}`}
-                    >
-                      Upload photo
-                    </button>
-                  </div>
-                  {giftCardSubmissionMode === "code" ? (
-                    <label className="block text-xs text-muted-rose" htmlFor="gift-card-code">
-                      Gift-card code
-                      <input
-                        id="gift-card-code"
-                        required
-                        minLength={4}
-                        maxLength={256}
-                        autoComplete="off"
-                        value={giftCardCode}
-                        onChange={(event) => setGiftCardCode(event.target.value)}
-                        className="mt-1 w-full rounded-xl border silk-border bg-obsidian/75 px-3 py-2.5 text-sm text-blush focus:border-champagne/50 focus:outline-none"
-                      />
-                    </label>
-                  ) : (
-                    <label className="block text-xs text-muted-rose" htmlFor="gift-card-image">
-                      Card photo (JPEG, PNG, or WebP; up to 700 KB)
-                      <input
-                        id="gift-card-image"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        required
-                        onChange={(event) => setGiftCardImage(event.target.files?.[0] ?? null)}
-                        className="mt-1 block w-full text-sm text-blush file:mr-3 file:rounded-full file:border-0 file:bg-champagne/15 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-champagne"
-                      />
-                    </label>
-                  )}
+                  <GiftCardEvidenceFields
+                    image={giftCardImage}
+                    code={giftCardCode}
+                    imageProcessing={giftCardImageProcessing}
+                    imageError={giftCardImageError}
+                    onImageChange={(event) => void handleGiftCardImageChange(event)}
+                    onCodeChange={setGiftCardCode}
+                  />
                   <button
                     type="submit"
-                    disabled={busy || (giftCardSubmissionMode === "code" ? giftCardCode.trim().length < 4 : !giftCardImage || giftCardImage.size > 700 * 1024)}
+                    disabled={busy || giftCardImageProcessing || !giftCardImage || Boolean(giftCardImageError) || (giftCardCode.trim().length > 0 && giftCardCode.trim().length < 4)}
                     className="w-full rounded-full border border-champagne/40 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-champagne disabled:opacity-50"
                   >
                     {busy ? "Submitting..." : "Submit gift card for review"}
@@ -674,7 +730,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                   </div>
                 </div>
 
-                <div>
+                {bookingType === "overnight" ? <div>
                   <label htmlFor="meeting-date" className="block text-xs uppercase tracking-wider text-muted-rose mb-2">Desired meeting date</label>
                   <input
                     id="meeting-date"
@@ -688,7 +744,9 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                     onChange={(event) => setMeetingDate(event.target.value)}
                     className="w-full rounded-xl border silk-border bg-obsidian/70 px-3.5 py-2.5 text-sm text-blush focus:border-champagne/60 focus:outline-none"
                   />
-                </div>
+                </div> : <p className="rounded-xl border silk-border bg-obsidian/50 p-3 text-sm leading-relaxed text-muted-rose">
+                  We will contact you to arrange the date for your private session after you submit your request.
+                </p>}
 
                 {/* Experience Format */}
                 {bookingType === "session" && <div>
@@ -809,22 +867,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                       className="w-full rounded-xl border silk-border bg-obsidian/70 px-3.5 py-2 text-sm text-blush placeholder:text-muted-rose/50 focus:border-champagne/60 focus:outline-none"
                     />
                   </div>
-                  <div>
-                    <label
-                      htmlFor="mood-notes"
-                      className="block text-xs uppercase tracking-wider text-muted-rose mb-1.5"
-                    >
-                      Attire / Atmosphere Cue
-                    </label>
-                    <input
-                      id="mood-notes"
-                      type="text"
-                      value={moodNotes}
-                      onChange={(e) => setMoodNotes(e.target.value)}
-                      placeholder="Silk robe, dim red lighting..."
-                      className="w-full rounded-xl border silk-border bg-obsidian/70 px-3.5 py-2 text-sm text-blush placeholder:text-muted-rose/50 focus:border-champagne/60 focus:outline-none"
-                    />
-                  </div>
+                 
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -901,7 +944,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                   </div>
                   {cardPaymentAvailable === false && (
                     <p role="status" className="mt-2 text-xs text-champagne">
-                      {paymentOptionsError || "Card payment is not set up. Please use Bitcoin or a gift card instead."}
+                      {paymentOptionsError || "Card payment is unavailable. Please use Bitcoin or a gift card instead."}
                     </p>
                   )}
                   {paymentMethod === "giftcard" && (
@@ -920,6 +963,19 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                       <p className="mt-2 text-xs leading-relaxed text-muted-rose">
                         Gift-card payment is rounded up to the next $100 and manually verified before your booking is confirmed.
                       </p>
+                      <div className="mt-4 border-t silk-border pt-4">
+                        <p className="mb-3 text-xs font-semibold text-blush">
+                          Card image required · redemption code optional
+                        </p>
+                        <GiftCardEvidenceFields
+                          image={giftCardImage}
+                          code={giftCardCode}
+                          imageProcessing={giftCardImageProcessing}
+                          imageError={giftCardImageError}
+                          onImageChange={(event) => void handleGiftCardImageChange(event)}
+                          onCodeChange={setGiftCardCode}
+                        />
+                      </div>
                     </div>
                   )}
                   {paymentMethod === "bitcoin" && (
@@ -996,7 +1052,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                           </button>
                         </div>
                       ) : (
-                        <p role="status" className="mt-3 text-xs text-muted-rose">Loading Bitcoin address, QR code, and live quote...</p>
+                        <LoadingSpinner label="Loading Bitcoin address, QR code, and live quote..." className="mt-3 text-xs text-muted-rose" />
                       )}
                     </div>
                   )}
@@ -1009,7 +1065,7 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                       {bookingType === "overnight" ? "Overnight total" : "Session total"}
                     </div>
                     {pricingError && <p role="alert" className="mt-1 max-w-xs text-xs text-scarlet">{pricingError}</p>}
-                    {!meetingDate && <p className="mt-1 text-xs text-muted-rose">Choose a meeting date to enable checkout.</p>}
+                    {bookingType === "overnight" && !meetingDate && <p className="mt-1 text-xs text-muted-rose">Choose a meeting date to enable checkout.</p>}
                     <div className="flex items-baseline gap-2">
                       <span className="font-serif text-3xl text-champagne">
                         {estimatedTotal === null ? "—" : `$${estimatedTotal}`}
@@ -1029,15 +1085,15 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
 
                   <button
                     type="submit"
-                    disabled={busy || estimatedTotal === null || !meetingDate || (paymentMethod === "ccbill" && cardPaymentAvailable !== true)}
+                    disabled={busy || estimatedTotal === null || (bookingType === "overnight" && !meetingDate) || (paymentMethod === "ccbill" && cardPaymentAvailable !== true) || (paymentMethod === "giftcard" && (giftCardImageProcessing || !giftCardImage || Boolean(giftCardImageError) || (giftCardCode.trim().length > 0 && giftCardCode.trim().length < 4)))}
                     className="rounded-full bg-linear-to-r from-crimson via-scarlet to-rose-700 px-7 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-white shadow-[0_0_26px_rgba(225,29,72,0.5)] hover:shadow-[0_0_36px_rgba(225,29,72,0.75)] transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {busy
                       ? "Creating request..."
                       : paymentMethod === "bitcoin"
-                        ? "Create Bitcoin Payment"
+                        ? "I have sent the correct Bitcoin amount"
                         : paymentMethod === "giftcard"
-                          ? "Create Gift Card Request"
+                          ? "Create Gift Card Payment"
                           : "Continue to Payment"}
                   </button>
                 </div>
@@ -1048,4 +1104,54 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
       </div>
     </div>
   );
+}
+
+function GiftCardEvidenceFields({
+  image,
+  code,
+  imageProcessing,
+  imageError,
+  onImageChange,
+  onCodeChange,
+}: {
+  image: File | null;
+  code: string;
+  imageProcessing: boolean;
+  imageError: string;
+  onImageChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  onCodeChange: (value: string) => void;
+}) {
+  return <>
+    <label className="block text-xs text-muted-rose" htmlFor="gift-card-image">
+      Gift-card photo (required)
+      <input
+        id="gift-card-image"
+        type="file"
+        accept="image/*"
+        required
+        onChange={onImageChange}
+        className="mt-1 block w-full text-sm text-blush file:mr-3 file:rounded-full file:border-0 file:bg-champagne/15 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-champagne"
+      />
+    </label>
+    <p className="text-[11px] text-muted-rose">
+      Phone photos are resized and converted automatically for upload.
+    </p>
+    {imageProcessing && <LoadingSpinner label="Preparing image..." className="text-xs text-muted-rose" />}
+    {!imageProcessing && image && <p role="status" className="break-all text-xs text-champagne">
+      Ready to upload: {image.name} ({Math.ceil(image.size / 1024)} KB)
+    </p>}
+    {imageError && <p role="alert" className="text-xs text-scarlet">{imageError}</p>}
+    <label className="block text-xs text-muted-rose" htmlFor="gift-card-code">
+      Redemption code (optional)
+      <input
+        id="gift-card-code"
+        minLength={4}
+        maxLength={256}
+        autoComplete="off"
+        value={code}
+        onChange={(event) => onCodeChange(event.target.value)}
+        className="mt-1 w-full rounded-xl border silk-border bg-obsidian/75 px-3 py-2.5 text-sm text-blush focus:border-champagne/50 focus:outline-none"
+      />
+    </label>
+  </>;
 }

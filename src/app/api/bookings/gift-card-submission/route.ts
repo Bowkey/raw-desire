@@ -61,9 +61,9 @@ export async function POST(request: Request) {
 
     const code = String(form.get("code") ?? "").trim();
     const uploadedFile = form.get("image");
-    const file = uploadedFile instanceof File && uploadedFile.size > 0 ? uploadedFile : null;
-    if ((code.length > 0) === Boolean(file)) {
-      return NextResponse.json({ error: "Submit either a gift-card code or one card image." }, { status: 400 });
+    const file = uploadedFile instanceof File ? uploadedFile : null;
+    if (!file || file.size === 0) {
+      return NextResponse.json({ error: "Upload a clear gift-card image to continue." }, { status: 400 });
     }
     if (code && (code.length < 4 || code.length > 256 || /[\r\n]/.test(code))) {
       return NextResponse.json({ error: "Enter a valid gift-card code." }, { status: 400 });

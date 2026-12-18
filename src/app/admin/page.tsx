@@ -9,6 +9,7 @@ import { DEFAULT_HOURLY_RATE,
   DEFAULT_SEXUAL_PREFERENCE, DEFAULT_CASTE
 } from "@/data/models";
 import { getGiftCardBrandLabel } from "@/lib/gift-card";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import {
   deleteDocument,
   getDocument,
@@ -672,7 +673,9 @@ export default function AdminPage() {
                   <div>
                     <p className="font-medium text-blush">{booking.museName} · {booking.bookingType === "overnight" ? "Overnight" : `${booking.durationMinutes} min session`}</p>
                     <p className="mt-1 text-xs text-muted-rose">
-                      Meeting: {booking.meetingDate} at {booking.slot} · {booking.paymentMethod === "giftcard"
+                      Meeting: {booking.meetingDate
+                        ? `${booking.meetingDate} at ${booking.slot}`
+                        : booking.bookingType === "session" ? `Date to be arranged · preferred time ${booking.slot}` : `Date pending · ${booking.slot}`} · {booking.paymentMethod === "giftcard"
                         ? `$${booking.paymentAmountDue ?? booking.estimatedTotal} USD gift card / $${booking.estimatedTotal} booking`
                         : `$${booking.estimatedTotal} USD`} · {booking.paymentMethod} / {booking.paymentStatus}
                     </p>
@@ -822,5 +825,7 @@ async function updateAnnouncement(user: AppUser, id: string, active: boolean, re
 }
 
 function LoadingPage({ message = "Loading administration..." }: { message?: string }) {
-  return <main className="grid min-h-screen place-items-center bg-obsidian p-6 text-sm text-muted-rose">{message}</main>;
+  return <main className="grid min-h-screen place-items-center bg-obsidian p-6 text-sm text-muted-rose">
+    <LoadingSpinner label={message} />
+  </main>;
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { DEFAULT_HOURLY_RATE, MODELS } from "@/data/models";
 import { BookingModal } from "@/components/BookingModal";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import {
   getDocument,
   getSession,
@@ -132,13 +133,15 @@ export default function MusePage({ id }: { id: string }) {
         />
         <header className="flex items-center justify-between gap-4 border-b silk-border pb-5">
           <Link href="/" className="font-serif text-xl tracking-[0.18em] text-champagne">RAW DESIRE</Link>
-          <Link href="/#models" className="text-xs uppercase tracking-wider text-muted-rose transition-colors hover:text-champagne">
+          <Link href="/dashboard" className="text-xs uppercase tracking-wider text-muted-rose transition-colors hover:text-champagne">
             ← Browse muses
           </Link>
         </header>
 
         {loading ? (
-          <div className="grid min-h-[65vh] place-items-center text-sm text-muted-rose">Loading muse profile...</div>
+          <div className="grid min-h-[65vh] place-items-center text-sm text-muted-rose">
+            <LoadingSpinner label="Loading muse profile..." />
+          </div>
         ) : !muse ? (
           <section className="mx-auto mt-16 max-w-xl rounded-3xl border silk-border glass-boudoir p-8 text-center">
             <p className="text-[11px] uppercase tracking-[0.22em] text-champagne">Profile unavailable</p>

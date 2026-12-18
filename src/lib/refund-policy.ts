@@ -30,7 +30,7 @@ export function getMeetingAt(
 }
 
 export function canRequestRefund(
-  booking: Pick<BookingRecord, "meetingAt" | "meetingDate">,
+  booking: Pick<BookingRecord, "meetingAt" | "meetingDate" | "bookingType">,
   now = new Date(),
 ) {
   if (booking.meetingAt) {
@@ -38,6 +38,7 @@ export function canRequestRefund(
     return !Number.isNaN(meetingAt.getTime()) && now.getTime() < meetingAt.getTime();
   }
 
+  if (!booking.meetingDate) return booking.bookingType === "session";
   return /^\d{4}-\d{2}-\d{2}$/.test(booking.meetingDate) &&
     booking.meetingDate > now.toISOString().slice(0, 10);
 }
