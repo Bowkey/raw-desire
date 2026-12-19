@@ -670,8 +670,12 @@ export function BookingModal({ model, onClose }: BookingModalProps) {
                     {busy ? "Submitting..." : "Submit gift card for review"}
                   </button>
                 </form>}
-                {paymentMethod === "giftcard" && giftCardSubmitted && <p className="mx-auto mt-4 max-w-md text-xs text-muted-rose">
-                  Your booking remains pending while an administrator verifies the gift card. Do not send the same code for another purchase.
+                {paymentMethod === "giftcard" && giftCardSubmitted && <p
+                  role="status"
+                  aria-live="polite"
+                  className="mx-auto mt-4 max-w-md rounded-xl border border-champagne/40 bg-champagne/10 p-4 text-sm font-medium leading-relaxed text-champagne"
+                >
+                  Your gift-card payment is under review. Our team will send you feedback within a few moments.
                 </p>}
 
                 {paymentMethod === "ccbill" && <div className="mx-auto mt-5 max-w-md">

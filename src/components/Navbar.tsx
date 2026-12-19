@@ -98,11 +98,11 @@ export function Navbar({ liveCount, onQuickBook }: NavbarProps) {
         {mobileOpen && (
           <div className="md:hidden mt-4 pt-4 border-t silk-border flex flex-col gap-3 text-sm text-muted-rose">
             <a
-              href="#models"
+              href="#support"
               onClick={() => setMobileOpen(false)}
               className="py-1.5 hover:text-champagne"
             >
-              Curated Muses ({liveCount} Live)
+              Contact Suport
             </a>
             <a
               href="#experiences"

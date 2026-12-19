@@ -33,7 +33,7 @@ const TABS = [
 ] as const;
 
 type DashboardTab = (typeof TABS)[number]["id"];
-const MUSES_PER_PAGE = 13;
+const MUSES_PER_PAGE = 10;
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -258,12 +258,12 @@ export default function DashboardPage() {
             <div>
               <h1 className="font-serif text-4xl sm:text-5xl">Welcome, {displayName}</h1>
             </div>
-            {/* Browse muses button */}
+            {/* Sign up button */}
             {/* <Link
-              href="/#models"
+              href="/auth"
               className="rounded-full bg-linear-to-r from-crimson to-scarlet px-5 py-3 text-center text-sm font-semibold text-white"
             >
-              Browse muses
+              Sign In
             </Link> */}
           </div>
         </section>

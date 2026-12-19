@@ -185,12 +185,12 @@ export function LandingPage({ currentYear }: LandingPageProps) {
               </p>
 
               <div className="flex flex-wrap items-center gap-4 pt-1">
-                {/* <a
-                  href="#models"
+                <Link
+                  href="/auth"
                   className="rounded-full bg-linear-to-r from-crimson via-scarlet to-rose-700 px-8 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-white shadow-[0_0_32px_rgba(225,29,72,0.5)] hover:shadow-[0_0_44px_rgba(225,29,72,0.75)] transition-all"
                 >
-                  Explore Muses
-                </a> */}
+                  Sign In
+                </Link>
                 <a
                   href="#experiences"
                   className="rounded-full border silk-border bg-velvet/70 px-7 py-3.5 text-xs font-medium uppercase tracking-[0.18em] text-champagne hover:border-champagne/50 hover:bg-oxblood/60 transition-all"
@@ -204,7 +204,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                 {[
                   { value: "21+", label: "Adults only" },
                   { value: "Card", label: "CCBill checkout" },
-                  { value: "Bitcoin", label: "Auto review" },
+                  { value: "Bitcoin", label: "Manual review" },
                   { value: "Gift cards", label: "Auto review" },
                   { value: "Before meeting", label: "Refund requests" },
                 ].map((stat) => (
@@ -562,7 +562,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                   </div>
 
                   <a
-                    href="#models"
+                    href=""
                     className="mt-8 inline-flex items-center gap-2 text-sm text-champagne hover:text-blush transition-colors"
                   >
                     Browse muses <span aria-hidden="true">→</span>
@@ -684,17 +684,17 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                 </article>
               ))}
             </div>
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-5">
-              <a href="#models" className="rounded-full bg-crimson px-5 py-3 text-sm font-medium text-white hover:bg-scarlet">
-                Browse muses
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-5" id="support">
+              <a className="rounded-full bg-crimson px-5 py-3 text-sm font-medium text-white hover:bg-scarlet">
+                24/7 Support
               </a>
               {supportContacts.supportEmail || supportContacts.supportTelegram || supportContacts.supportWhatsApp
                 ? <SupportContactLinks {...supportContacts} />
                 : <p className="text-sm text-muted-rose">Support contact details are not available yet.</p>}
             </div>
-            <p className="mt-5 text-center text-sm text-muted-rose">
+            {/* <p className="mt-5 text-center text-sm text-muted-rose">
               This page does not sell a VIP subscription or charge a concierge fee.
-            </p>
+            </p> */}
           </div>
         </section>
 
@@ -828,13 +828,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
             <a href="#compliance" className="hover:text-champagne transition-colors">
               21+ Compliance
             </a>
-            <button
-              type="button"
-              onClick={requestAgeVerification}
-              className="hover:text-champagne transition-colors cursor-pointer"
-            >
-              Age confirmation
-            </button>
+            
           </div>
 
           {(supportContacts.supportEmail || supportContacts.supportTelegram || supportContacts.supportWhatsApp) && (
