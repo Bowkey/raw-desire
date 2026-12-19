@@ -560,7 +560,17 @@ export default function AdminPage() {
           {notice && <p role="status" aria-live="polite" className="fixed right-4 top-4 z-50 max-w-md rounded-xl border border-champagne/40 bg-obsidian/95 p-4 text-sm text-champagne shadow-lg backdrop-blur">{notice}</p>}
         </div>
 
-        <section className="mt-8 grid gap-8 xl:grid-cols-2">
+        <nav aria-label="Admin dashboard sections" className="sticky top-0 z-30 mt-6 border-y silk-border bg-obsidian/95 py-3 backdrop-blur">
+          <div className="flex gap-2 overflow-x-auto">
+            <a href="#muses" className="shrink-0 rounded-full border silk-border px-4 py-2 text-xs text-champagne focus-visible:outline-2 focus-visible:outline-champagne">Muse management</a>
+            <a href="#announcements" className="shrink-0 rounded-full border silk-border px-4 py-2 text-xs text-champagne focus-visible:outline-2 focus-visible:outline-champagne">Announcements</a>
+            <a href="#bookings" className="shrink-0 rounded-full border silk-border px-4 py-2 text-xs text-champagne focus-visible:outline-2 focus-visible:outline-champagne">Bookings &amp; payments</a>
+            <a href="#clients" className="shrink-0 rounded-full border silk-border px-4 py-2 text-xs text-champagne focus-visible:outline-2 focus-visible:outline-champagne">Clients</a>
+            <a href="#settings" className="shrink-0 rounded-full border silk-border px-4 py-2 text-xs text-champagne focus-visible:outline-2 focus-visible:outline-champagne">Platform settings</a>
+          </div>
+        </nav>
+
+        <section id="muses" className="mt-8 grid scroll-mt-24 gap-8 xl:grid-cols-2">
           <section className="rounded-3xl border silk-border glass-boudoir p-6">
             <h2 className="font-serif text-3xl">{editingMuseId ? "Edit muse details" : "Create a muse"}</h2>
             <p className="mt-1 text-sm text-muted-rose">
@@ -651,7 +661,7 @@ export default function AdminPage() {
               </div>
             </section>
 
-            <section className="rounded-3xl border silk-border glass-boudoir p-6">
+            <section id="announcements" className="scroll-mt-24 rounded-3xl border silk-border glass-boudoir p-6">
               <h2 className="font-serif text-3xl">Announcements</h2>
               <form onSubmit={addAnnouncement} className="mt-4 space-y-3">
                 <input required value={announcementTitle} onChange={(e) => setAnnouncementTitle(e.target.value)} placeholder="Announcement title" className={inputStyle} />
@@ -663,7 +673,7 @@ export default function AdminPage() {
           </section>
         </section>
 
-        <section className="mt-8 rounded-3xl border silk-border glass-boudoir p-6">
+        <section id="bookings" className="mt-8 scroll-mt-24 rounded-3xl border silk-border glass-boudoir p-6">
           <h2 className="font-serif text-3xl">Booking and payment review <span className="font-sans text-sm text-muted-rose">({bookings.length})</span></h2>
           <div className="mt-4 space-y-3">
             {bookings.map((booking) => {
@@ -759,23 +769,38 @@ export default function AdminPage() {
         </section>
 
         <section className="mt-8 grid gap-8 xl:grid-cols-2">
-          <section className="rounded-3xl border silk-border glass-boudoir p-6">
+          <section id="clients" className="scroll-mt-24 rounded-3xl border silk-border glass-boudoir p-6">
             <h2 className="font-serif text-3xl">Client accounts <span className="font-sans text-sm text-muted-rose">({clients.length})</span></h2>
             <div className="mt-4 space-y-3">
               {clients.map((client) => <article key={client.uid} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border silk-border bg-obsidian/50 p-4">
-                <div><p className="text-sm">{client.username || client.email}</p><p className="text-xs text-muted-rose">{client.email} · {client.status}{client.deletionRequested ? " · deletion requested" : ""}</p></div>
-                <div className="flex gap-2">
-                  <button onClick={() => void updateClient(client, { status: client.status === "suspended" ? "active" : "suspended" })} className="rounded-full border silk-border px-3 py-1.5 text-xs text-champagne">{client.status === "suspended" ? "Reactivate" : "Suspend"}</button>
-                  <button onClick={() => {
-                    if (window.confirm(`Delete the Raw Desire profile for ${client.email}?`)) void updateClient(client, { delete: true });
-                  }} className="rounded-full border border-scarlet/40 px-3 py-1.5 text-xs">Delete</button>
+                <div className="flex w-full flex-wrap items-center justify-between gap-3">
+                  <div><p className="text-sm">{client.username || client.email}</p><p className="text-xs text-muted-rose">{client.email} · {client.status}{client.deletionRequested ? " · deletion requested" : ""}</p></div>
+                  <div className="flex gap-2">
+                    <button onClick={() => void updateClient(client, { status: client.status === "suspended" ? "active" : "suspended" })} className="rounded-full border silk-border px-3 py-1.5 text-xs text-champagne">{client.status === "suspended" ? "Reactivate" : "Suspend"}</button>
+                    <button onClick={() => {
+                      if (window.confirm(`Delete the Raw Desire profile for ${client.email}?`)) void updateClient(client, { delete: true });
+                    }} className="rounded-full border border-scarlet/40 px-3 py-1.5 text-xs">Delete</button>
+                  </div>
                 </div>
+                <details className="w-full border-t silk-border pt-3">
+                  <summary className="cursor-pointer text-xs text-champagne">View profile details</summary>
+                  <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
+                    <div><dt className="text-muted-rose">Username</dt><dd className="mt-1 break-words text-blush">{client.username || "—"}</dd></div>
+                    <div><dt className="text-muted-rose">Email</dt><dd className="mt-1 break-words text-blush">{client.email || "—"}</dd></div>
+                    <div><dt className="text-muted-rose">Date of birth</dt><dd className="mt-1 text-blush">{client.dob || "—"}</dd></div>
+                    <div><dt className="text-muted-rose">Nationality</dt><dd className="mt-1 text-blush">{client.nationality || "—"}</dd></div>
+                    <div><dt className="text-muted-rose">Gender</dt><dd className="mt-1 text-blush">{client.gender || "—"}</dd></div>
+                    <div><dt className="text-muted-rose">Sexual orientation</dt><dd className="mt-1 text-blush">{client.sexualOrientation || "—"}</dd></div>
+                    <div><dt className="text-muted-rose">Joined</dt><dd className="mt-1 text-blush">{client.createdAt ? new Date(client.createdAt).toLocaleString() : "—"}</dd></div>
+                    <div><dt className="text-muted-rose">Favourite muses</dt><dd className="mt-1 break-words text-blush">{(client.favorites ?? []).map((favoriteId) => muses.find((muse) => muse.id === favoriteId)?.fullname ?? favoriteId).join(", ") || "None"}</dd></div>
+                  </dl>
+                </details>
               </article>)}
               {!clients.length && <p className="text-sm text-muted-rose">No clients registered yet.</p>}
             </div>
           </section>
 
-          <form onSubmit={saveSettings} className="h-fit rounded-3xl border silk-border glass-boudoir p-6">
+          <form id="settings" onSubmit={saveSettings} className="h-fit scroll-mt-24 rounded-3xl border silk-border glass-boudoir p-6">
             <h2 className="font-serif text-3xl">Platform settings</h2>
             <div className="mt-4 space-y-4">
               <AdminField label="Platform name"><input value={siteName} onChange={(e) => setSiteName(e.target.value)} className={inputStyle} /></AdminField>

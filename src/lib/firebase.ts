@@ -135,6 +135,13 @@ export async function signInWithEmail(email: string, password: string) {
   });
 }
 
+export async function sendPasswordResetEmail(email: string) {
+  await firebaseAuthRequest<{ email: string }>("accounts:sendOobCode", {
+    requestType: "PASSWORD_RESET",
+    email,
+  });
+}
+
 async function refreshSession(user: AppUser): Promise<AppUser> {
   const response = await fetch(`https://securetoken.googleapis.com/v1/token?key=${apiKey}`, {
     method: "POST",
