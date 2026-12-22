@@ -44,12 +44,7 @@ export function Navbar({ liveCount, onQuickBook }: NavbarProps) {
             >
               Private Sessions
             </a>
-            <a
-              href="#discretion"
-              className="hover:text-champagne transition-colors"
-            >
-              Discretion
-            </a>
+          
             <a href="#vip" className="hover:text-champagne transition-colors">
               VIP Concierge
             </a>
@@ -59,7 +54,7 @@ export function Navbar({ liveCount, onQuickBook }: NavbarProps) {
           </div>
 
           <div className="hidden md:flex items-center gap-3">
-            <a
+            {/* <a
               href="#models"
               className="inline-flex items-center gap-2 rounded-full border border-crimson/40 bg-crimson/10 px-3.5 py-1.5 text-xs font-medium text-blush hover:bg-crimson/20 transition-colors"
             >
@@ -68,7 +63,7 @@ export function Navbar({ liveCount, onQuickBook }: NavbarProps) {
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-scarlet" />
               </span>
               {liveCount} Live Now
-            </a>
+            </a> */}
             <a
               href="/auth"
               className="rounded-full border silk-border px-4 py-2 text-xs font-medium text-blush transition-colors hover:border-champagne/40 hover:text-champagne"
@@ -111,13 +106,7 @@ export function Navbar({ liveCount, onQuickBook }: NavbarProps) {
             >
               Private Sessions
             </a>
-            <a
-              href="#discretion"
-              onClick={() => setMobileOpen(false)}
-              className="py-1.5 hover:text-champagne"
-            >
-              Discretion & Privacy
-            </a>
+           
             <a
               href="#vip"
               onClick={() => setMobileOpen(false)}

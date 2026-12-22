@@ -524,7 +524,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
                   number: "01",
                   title: "Private Session",
                   subtitle: "Arrange the date after your request",
-                  desc: "Select a muse, session format, duration and preferred time. We will contact you to arrange the date, and your request and payment status appear in your client dashboard.",
+                  desc: "Select a muse, session format, duration and preferred time. We will contact you to arrange the date, and your request and payment status appear in your  dashboard.",
                 },
                 {
                   number: "02",
@@ -813,12 +813,7 @@ export function LandingPage({ currentYear }: LandingPageProps) {
             <a href="#models" className="hover:text-champagne transition-colors">
               Muses
             </a>
-            <a
-              href="#discretion"
-              className="hover:text-champagne transition-colors"
-            >
-              Privacy & Billing
-            </a>
+          
             <a href="#refunds" className="hover:text-champagne transition-colors">
               Refund Policy
             </a>

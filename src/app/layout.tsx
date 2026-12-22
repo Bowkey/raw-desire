@@ -23,9 +23,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RAW DESIRE — Adult Muse Bookings & Concierge",
+  title: "RAW DESIRE — designed by blukware",
   description:
-    "An adults-only booking platform for sessions and overnight appointments with listed muses.",
+    "An adults-only booking platform for sessions and overnight appointments with listed muses." , 
 };
 
 export default function RootLayout({

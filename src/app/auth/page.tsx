@@ -185,12 +185,12 @@ export default function AuthPage() {
               <button
                 type="button"
                 onClick={() => { setError(""); setNotice(""); setMode("reset"); }}
-                className="text-sm text-champagne underline underline-offset-4"
+                className="text-sm text-champagne underline underline-offset-4 hover:cursor-pointer"
               >
                 Forgot password?
               </button>
             </div>}
-            <button disabled={busy} className="w-full rounded-full bg-linear-to-r from-crimson to-scarlet px-6 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-white disabled:cursor-wait disabled:opacity-60">
+            <button disabled={busy} className="hover:cursor-pointer w-full rounded-full bg-linear-to-r from-crimson to-scarlet px-6 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-white disabled:cursor-wait disabled:opacity-60">
               {busy ? "Please wait..." : mode === "signup" ? "Create client account" : mode === "reset" ? "Send password reset link" : "Sign in"}
             </button>
           </form>
@@ -205,7 +205,7 @@ export default function AuthPage() {
           ) : (
             <p className="mt-5 text-center text-sm text-muted-rose">
               {mode === "signup" ? "Already registered?" : "New to Raw Desire?"}{" "}
-              <button type="button" onClick={() => { setError(""); setNotice(""); setMode(mode === "signup" ? "signin" : "signup"); }} className="text-champagne underline underline-offset-4">
+              <button type="button" onClick={() => { setError(""); setNotice(""); setMode(mode === "signup" ? "signin" : "signup"); }} className="text-champagne underline underline-offset-4 hover:cursor-pointer">
                 {mode === "signup" ? "Sign in" : "Create an account"}
               </button>
             </p>
